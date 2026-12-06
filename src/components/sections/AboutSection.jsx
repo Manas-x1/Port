@@ -10,7 +10,7 @@ import SectionHeader from '../ui/SectionHeader';
 import CinematicBackground from '../ui/CinematicBackground';
 import useInView from '../../hooks/useInView';
 
-// Served straight from public/videos (720p, 6s, no audio). A plain list instead of
+// Served straight from public/videos (540p H.264 CRF 30, 6s, no audio; ~3.7 MB for all 15). A plain list instead of
 // import.meta.glob, which made Vite copy every video into the build a second time.
 const CINEMATIC_SHOTS = Array.from({ length: 15 }, (_, i) => `/videos/about-${String(i + 1).padStart(2, '0')}.mp4`);
 

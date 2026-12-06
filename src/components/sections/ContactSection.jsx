@@ -2,24 +2,60 @@
  * ContactSection.jsx — home-page call to action, opening the contact dialog.
  * Also exports ContactDetails (portrait + direct lines), shared with the Contact page.
  */
-import React from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import SectionHeader from '../ui/SectionHeader';
 import { CONTACT, SOCIALS, openContact } from '../../data/contact';
 
+// WebGL dither over the portrait, in its own chunk so phones never download it
+const DitherVeil = lazy(() => import('../ui/DitherVeil'));
+
 const EASE = [0.16, 1, 0.3, 1];
 
+// Desktop with a mouse only: the effect is cursor-driven, so phones and tablets keep the plain photo
+const DESKTOP = '(min-width: 1024px) and (hover: hover) and (pointer: fine)';
+function useDesktopPointer() {
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(DESKTOP).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP);
+    const update = () => setOn(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return on;
+}
+
 export function ContactDetails({ eager = false }) {
+  const veil = useDesktopPointer();
   return (
     <>
       <div className="frame aspect-[4/5] max-w-[360px] lg:max-w-none">
+        {/* The plain greyscale photo: what phones see, and what shows while the veil loads */}
         <img
           src="/portrait.webp"
           alt="Portrait of Manas Upadhyay"
           loading={eager ? 'eager' : 'lazy'}
           className="grayscale contrast-110"
         />
+        {/* Desktop: a 1-bit dither in the site's black and bone; the cursor reveals the colour photo */}
+        {veil && (
+          <Suspense fallback={null}>
+            <DitherVeil
+              className="!absolute inset-0"
+              src="/portrait.webp"
+              fit="cover"
+              pattern="floyd"
+              pixelSize={2}
+              inkColor="#000000"
+              paperColor="#f2efe9"
+              revealRadius={140}
+              softness={0.6}
+              linger={1}
+            />
+          </Suspense>
+        )}
       </div>
       <dl className="mt-6 m-0 t-label">
         <div className="rule-t flex justify-between items-center gap-4 py-1">

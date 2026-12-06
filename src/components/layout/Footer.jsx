@@ -4,12 +4,20 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useFitText from '../../hooks/useFitText';
+import VariableProximity from '../ui/VariableProximity';
 import goTo from '../../utils/goTo';
 import { CONTACT, SOCIALS, NAV_LINKS } from '../../data/contact';
 
+// Optical alignment, measured from Outfit (em of the wordmark's size): the M sits
+// 0.0625em inside its box, and with -0.05em tracking the Z spills 0.027em past its
+// box, so the ink is 0.0358em narrower than the box. The fit uses the ink, and the
+// M is pulled back onto the column edge.
+const M_BEARING = 0.0625;
+const MARK_INK_TRIM = 0.0358;
+
 export default function Footer() {
   const navigate = useNavigate();
-  const mark = useFitText();
+  const mark = useFitText({ inkTrimEm: MARK_INK_TRIM });
 
   return (
     <footer className="bg-void-black pt-[var(--section-y)] select-none">
@@ -58,14 +66,22 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Wordmark, fitted to the shell */}
+        {/* Wordmark, fitted to the shell; letters thin out as the cursor passes over them */}
         <div ref={mark.boxRef} className="w-full mt-16 sm:mt-24 overflow-hidden" aria-hidden="true">
           <span
             ref={mark.textRef}
             className="inline-block whitespace-nowrap font-display font-extrabold uppercase leading-[0.78] tracking-[-0.05em] text-bone-white/90"
-            style={{ fontSize: mark.fontSize ? `${mark.fontSize}px` : '18vw', marginRight: '-0.02em' }}
+            style={{ fontSize: mark.fontSize ? `${mark.fontSize}px` : '18vw', marginLeft: `-${M_BEARING}em` }}
           >
-            Manasxz
+            <VariableProximity
+              label="Manasxz"
+              fromFontVariationSettings="'wght' 800"
+              toFontVariationSettings="'wght' 300"
+              containerRef={mark.boxRef}
+              radius={mark.fontSize ? mark.fontSize * 0.9 : 200}
+              falloff="gaussian"
+              smoothing={0.25}
+            />
           </span>
         </div>
 

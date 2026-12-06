@@ -1,0 +1,14 @@
+/* The React Bits demo sets Roboto Flex here; this site keeps its own variable font
+   (Outfit, loaded as a weight range in index.html) on whatever text uses it. */
+
+.variable-proximity .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
