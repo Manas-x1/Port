@@ -13,10 +13,18 @@ import { useReducedMotion } from 'framer-motion';
 
 const finePointer = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-export default function LoopVideo({ src, poster, className = '', label, hoverTarget }) {
+// fade: the video stays invisible until frames are actually playing, then fades in over
+// whatever sits beneath it (thumbnail, brand backdrop) and back out when it stops.
+// srcs: a playlist instead of one src; each clip plays through, then the next one starts.
+export default function LoopVideo({ src, srcs, poster, className = '', label, hoverTarget, fade = false }) {
+  const list = srcs?.length ? srcs : [src];
+  const [idx, setIdx] = useState(0);
+  const current = list[idx % list.length];
+  const multi = list.length > 1;
   const ref = useRef(null);
   const [armed, setArmed] = useState(false); // source attached (latches)
   const [wantPlay, setWantPlay] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -42,16 +50,28 @@ export default function LoopVideo({ src, poster, className = '', label, hoverTar
       };
     }
 
+    // Touch: only start once the video has rested on screen a moment, so a fast scroll
+    // past a stack of cards doesn't download every clip it flicks by.
+    let dwell = 0;
     const io = new IntersectionObserver(
       ([entry]) => {
-        const visible = entry.intersectionRatio >= 0.6;
-        setWantPlay(visible);
-        if (visible) setArmed(true);
+        clearTimeout(dwell);
+        if (entry.intersectionRatio >= 0.6) {
+          dwell = setTimeout(() => {
+            setArmed(true);
+            setWantPlay(true);
+          }, 600);
+        } else {
+          setWantPlay(false);
+        }
       },
       { threshold: [0, 0.6] }
     );
     io.observe(el);
-    return () => io.disconnect();
+    return () => {
+      clearTimeout(dwell);
+      io.disconnect();
+    };
   }, [reduceMotion, hoverTarget]);
 
   useEffect(() => {
@@ -59,19 +79,22 @@ export default function LoopVideo({ src, poster, className = '', label, hoverTar
     if (!el || !armed) return;
     if (wantPlay) el.play().catch(() => {});
     else el.pause();
-  }, [armed, wantPlay]);
+  }, [armed, wantPlay, current]);
 
   return (
     <video
       ref={ref}
-      className={className}
+      className={fade ? `${className} transition-opacity duration-700 ${playing && wantPlay ? 'opacity-100' : 'opacity-0'}` : className}
+      onPlaying={() => setPlaying(true)}
+      onPause={(e) => { if (!e.currentTarget.ended) setPlaying(false); }}
       poster={poster}
       muted
-      loop
+      loop={!multi}
+      onEnded={multi ? () => setIdx((i) => (i + 1) % list.length) : undefined}
       playsInline
       preload="none"
       aria-label={label}
-      src={armed ? src : undefined}
+      src={armed ? current : undefined}
     />
   );
 }

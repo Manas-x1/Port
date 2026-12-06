@@ -1,15 +1,17 @@
 /**
  * ProjectCard.jsx — title-card treatment shared by the home reel and the work archive.
- * Image fills the frame; number, category and title sit on a bottom scrim.
+ * Image fills the frame (its clips play over it on hover); number, category and title sit on a bottom scrim.
  */
 import React from 'react';
 import { Link } from 'react-router-dom';
 import MediaPlaceholder from './MediaPlaceholder';
 import BrandBackdrop from './BrandBackdrop';
+import LoopVideo from '../ui/LoopVideo';
 
 export default function ProjectCard({ project, index, aspect = 'aspect-square lg:aspect-[4/3]', size = 'md', eager = false }) {
   const num = String(index + 1).padStart(2, '0');
   const titleClass = size === 'lg' ? 't-h2' : 't-h3';
+  const clips = project.clips?.map((c) => c.src) ?? [];
 
   return (
     <Link to={`/project/${project.slug}`} className="group block" aria-label={`${project.title}, ${project.category}`}>
@@ -20,6 +22,15 @@ export default function ProjectCard({ project, index, aspect = 'aspect-square lg
           <img src={project.thumbnail} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" className="brightness-[0.62] group-hover:brightness-[0.8]" />
         ) : (
           <MediaPlaceholder />
+        )}
+        {/* The project's clips play in turn over the still on hover (in view on touch screens) */}
+        {clips.length > 0 && (
+          <LoopVideo
+            srcs={clips}
+            hoverTarget="a"
+            fade
+            className="absolute inset-0 w-full h-full object-cover brightness-[0.8]"
+          />
         )}
         {/* Large faded project number, on every card */}
         <span
