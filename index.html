@@ -21,6 +21,17 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <title>Manas Upadhyay (manasxz) | AI Content Creator, 3D Artist & Visual Designer</title>
+    <!-- The title card's baked first halftone frame, fetched alongside the JS (only when the card
+         will show) and kept as bytes, so the card's first paint can already include it -->
+    <script>
+      try {
+        if (location.pathname === '/' && sessionStorage.getItem('portfolio_entered') !== 'true') {
+          window.__earthrisePoster = fetch('/earthrise-poster.bin')
+            .then(function (r) { return r.ok ? r.arrayBuffer() : null; })
+            .then(function (b) { return (window.__earthrisePoster = b && new Uint8Array(b)); }, function () { return null; });
+        }
+      } catch (e) {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

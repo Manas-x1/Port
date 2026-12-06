@@ -120,12 +120,13 @@ export default function LoadingScreen() {
             aria-label="Enter the portfolio"
             className="fixed inset-0 z-[9999] bg-void-black select-none cursor-pointer grain"
           >
-            {/* An animated halftone scene behind the title (a different one each visit) */}
+            {/* The animated earthrise halftone behind the title; its first frame is baked,
+                so it can come up almost at once */}
             <motion.div
               aria-hidden="true"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 2, delay: 0.2 }}
+              transition={{ duration: 0.5 }}
               className="absolute inset-0"
             >
               <HalftoneBackground />

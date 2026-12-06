@@ -11,30 +11,14 @@
  * cell is then drawn as a halftone dot sized by its brightness, ordered-
  * dithered, in the palette colour nearest its hue.
  *
- * Plain-JS port of the TypeScript scene (the other scenes stay TypeScript, which
- * Vite compiles). earthrise() returns frame(t, { color }): the frame as text (rows
+ * earthrise() returns frame(t, { color }): the frame as text (rows
  * joined by "\n"), with `color` filled with one palette index per cell.
  */
 
-export const meta = {
-  name: 'earthrise',
-  cols: 200,
-  rows: 100,
-  cell: 1,
-  fps: 15,
-  ground: '#030408',
-  palette: [
-    '#18181b', '#232326', '#303033', '#414143', '#555556', '#6b6a69', '#83817d', '#9c9993',
-    '#b6b2aa', '#cfcac1', '#e6e1d8', '#f7f4ee',
-    '#0c1120', '#131a2e', '#1b2540', '#262f4a',
-    '#dfe9ff',
-    '#0a2259', '#0f2f72', '#15408c', '#1d53a6', '#2a69bf', '#4386d3',
-    '#6eaeea', '#a8d3f6',
-    '#e8f0fa', '#c2d0e3', '#8b9fbc',
-    '#2f4a26', '#3b5a2c', '#5b7238', '#7a9150', '#77783f', '#8f8550', '#a8955e', '#6b5634',
-    '#b9774a', '#8a4838',
-  ],
-};
+// size, fps and palette live in their own module so the page can use them without this code
+import { meta } from './earthrise-meta.js';
+
+export { meta };
 
 const W = 200, H = 100;
 const EYE = 37; // screen row of eye level; the horizon dips below it

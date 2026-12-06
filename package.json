@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173 --host",
+    "bake:poster": "node scripts/bake-earthrise-poster.mjs",
+    "prebuild": "npm run bake:poster",
     "build": "vite build",
     "preview": "vite preview"
   },
