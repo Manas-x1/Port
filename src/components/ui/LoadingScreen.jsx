@@ -8,6 +8,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import HalftoneBackground from './halftone/HalftoneBackground';
 
 const EASE = [0.16, 1, 0.3, 1];
 
@@ -118,7 +119,20 @@ export default function LoadingScreen() {
             aria-label="Enter the portfolio"
             className="fixed inset-0 z-[9999] bg-void-black select-none cursor-pointer grain"
           >
-            <div className="shell h-full flex flex-col justify-end gap-16 pt-6 sm:pt-8 pb-20">
+            {/* An animated halftone scene behind the title (a different one each visit) */}
+            <motion.div
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 2, delay: 0.2 }}
+              className="absolute inset-0"
+            >
+              <HalftoneBackground />
+              {/* keep the title readable over the lit ground */}
+              <div className="absolute inset-0 bg-gradient-to-t from-void-black/85 via-void-black/25 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-r from-void-black/50 via-transparent to-transparent" />
+            </motion.div>
+            <div className="relative shell h-full flex flex-col justify-end gap-16 pt-6 sm:pt-8 pb-20">
 
               <div>
                 <Rise delay={0.3} className="t-serif text-fog-light text-3xl sm:text-5xl mb-2 sm:mb-3">

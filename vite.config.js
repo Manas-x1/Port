@@ -4,6 +4,9 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The halftone worker loads only the scene it is asked for, so it needs
+  // module output (iife cannot code-split)
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       output: {
