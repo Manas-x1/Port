@@ -24,7 +24,8 @@ function readEntered() {
 
 function Rise({ children, delay = 0, className = '' }) {
   return (
-    <span className={`block overflow-hidden pt-[0.12em] -mt-[0.12em] pb-[0.06em] ${className}`}>
+    // side padding (pulled back with negative margin) so italic overhangs aren't clipped
+    <span className={`block overflow-hidden pt-[0.12em] -mt-[0.12em] pb-[0.06em] px-[0.12em] -mx-[0.12em] ${className}`}>
       <motion.span
         className="block"
         initial={{ y: '110%' }}
@@ -135,10 +136,12 @@ export default function LoadingScreen() {
             <div className="relative shell h-full flex flex-col justify-end gap-16 pt-6 sm:pt-8 pb-20">
 
               <div>
-                <Rise delay={0.3} className="t-serif text-fog-light text-3xl sm:text-5xl mb-2 sm:mb-3">
+                {/* optical alignment: both lines are nudged so their ink, not their boxes, starts on the column edge
+                    (the italic A leans 0.083em out; Inter Tight's M sits 0.037em in) */}
+                <Rise delay={0.3} className="t-serif text-fog-light text-3xl sm:text-5xl mb-2 sm:mb-3 indent-[0.083em]">
                   A portfolio by
                 </Rise>
-                <h1 className="m-0 font-display font-extrabold uppercase leading-[0.88] tracking-[-0.04em] text-bone-white" style={{ fontSize: 'clamp(52px, 14vw, 190px)' }}>
+                <h1 className="m-0 font-title font-extrabold uppercase leading-[0.9] tracking-[-0.035em] text-bone-white [font-kerning:normal] indent-[-0.037em]" style={{ fontSize: 'clamp(52px, 14vw, 190px)' }}>
                   <Rise delay={0.45}>Manas</Rise>
                   <Rise delay={0.6}>Upadhyay</Rise>
                 </h1>

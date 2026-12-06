@@ -26,6 +26,7 @@
   --font-mono:    'Chivo Mono', ui-monospace, Menlo, Consolas, monospace;
   --font-sans:    'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-serif:   'Instrument Serif', ui-serif, Georgia, serif;
+  --font-title:   'Inter Tight', 'Outfit', ui-sans-serif, system-ui, sans-serif; /* loader title: properly kerned at heavy weights */
 }
 
 :root {
@@ -41,6 +42,7 @@
   --font-body:    'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono:    'Chivo Mono', ui-monospace, Menlo, Consolas, monospace;
   --font-serif:   'Instrument Serif', ui-serif, Georgia, serif;
+  --font-title:   'Inter Tight', 'Outfit', ui-sans-serif, system-ui, sans-serif; /* loader title: properly kerned at heavy weights */
 
   /* Layout scale */
   --gutter: 20px;          /* page side padding */
