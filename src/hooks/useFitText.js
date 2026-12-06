@@ -5,8 +5,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
  * Width scales linearly with font-size, so one measurement is enough.
  * Re-runs on resize and once the display font has loaded.
  * With `fitHeight`, also caps the size to the box height (box must get its height from layout).
+ * `inkTrimEm`: how much narrower the visible letters are than the text box, in em
+ * (side bearings minus overhangs), so the ink rather than the box spans the width.
  */
-export default function useFitText({ fitHeight = false } = {}) {
+export default function useFitText({ fitHeight = false, inkTrimEm = 0 } = {}) {
   const boxRef = useRef(null);
   const textRef = useRef(null);
   const [fontSize, setFontSize] = useState(null);
@@ -20,7 +22,8 @@ export default function useFitText({ fitHeight = false } = {}) {
       const current = parseFloat(getComputedStyle(text).fontSize);
       const natural = text.getBoundingClientRect().width;
       if (!natural || !current || !box.clientWidth) return; // hidden at this breakpoint
-      let size = (box.clientWidth / natural) * current;
+      // natural width is proportional to size; the ink is `inkTrimEm` em narrower than it
+      let size = box.clientWidth / (natural / current - inkTrimEm);
       if (fitHeight && box.clientHeight) {
         const naturalH = text.getBoundingClientRect().height;
         if (naturalH) size = Math.min(size, (box.clientHeight / naturalH) * current);
@@ -37,7 +40,7 @@ export default function useFitText({ fitHeight = false } = {}) {
       ro.disconnect();
       window.removeEventListener('resize', fit);
     };
-  }, [fitHeight]);
+  }, [fitHeight, inkTrimEm]);
 
   return { boxRef, textRef, fontSize };
 }

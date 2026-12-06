@@ -19,6 +19,14 @@ const NAME = 'Manas';
 const DISCIPLINES = ['AI films', '3D worlds', 'Visual design', 'Video editing', 'Concept art', 'Mythology & sci-fi'];
 const EASE = [0.16, 1, 0.3, 1];
 
+// Optical alignment, measured from the fonts (in em of each line's own size):
+// Outfit's M sits 0.0625em inside its box, and with -0.045em tracking the last S
+// spills 0.027em past its box, so the ink is 0.0355em narrower than the box.
+// The serif italic H leans 0.038em out to the left.
+const M_BEARING = 0.0625;
+const NAME_INK_TRIM = 0.0355;
+const H_OVERHANG = 0.038;
+
 const getDaysOnEarth = () => {
   const startDate = new Date(2007, 3, 6); // 6 April 2007
   return Math.floor((Date.now() - startDate.getTime()) / 86_400_000);
@@ -59,7 +67,8 @@ function Ticker() {
 }
 
 export default function HeroSection() {
-  const name = useFitText();
+  // the name's ink, not its box, runs edge to edge
+  const name = useFitText({ inkTrimEm: NAME_INK_TRIM });
   // Phones: "Hi, / I am" fills the open column, shrinking only if height runs short
   const hi = useFitText({ fitHeight: true });
   const reduceMotion = useReducedMotion();
@@ -93,6 +102,9 @@ export default function HeroSection() {
           }}
         />
         <div className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-void-black/80 to-transparent" />
+        {/* the glow and rays ease out to pure black before the section ends, so there's
+            no hard line where the black About section begins */}
+        <div className="absolute inset-x-0 bottom-0 h-[30%] bg-gradient-to-t from-void-black via-void-black/60 to-transparent" />
       </div>
 
       <div className="shell relative z-20 flex-1 min-h-0 pt-20 sm:pt-28 pb-6 sm:pb-8 flex flex-col">
@@ -128,7 +140,7 @@ export default function HeroSection() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 1.4, delay: 0.2, ease: EASE }}
               className="inline-flex flex-col m-0 pr-[0.06em] font-serif italic font-normal text-bone-white leading-[0.82] tracking-[-0.02em]"
-              style={{ fontSize: hi.fontSize ? `${hi.fontSize}px` : '40vw' }}
+              style={{ fontSize: hi.fontSize ? `${hi.fontSize}px` : '40vw', paddingLeft: `${H_OVERHANG}em` }}
             >
               <span>
                 Hi<span className="text-ember-orange">,</span>
@@ -143,7 +155,7 @@ export default function HeroSection() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1.4, delay: 0.2, ease: EASE }}
             className="hidden md:block m-0 font-serif italic text-bone-white leading-none tracking-[-0.02em]"
-            style={{ fontSize: 'clamp(64px, 11vw, 200px)' }}
+            style={{ fontSize: 'clamp(64px, 11vw, 200px)', textIndent: `${H_OVERHANG}em` }}
           >
             Hi<span className="text-ember-orange">,</span> I am
           </motion.p>
@@ -153,7 +165,7 @@ export default function HeroSection() {
               ref={name.textRef}
               aria-label={NAME}
               className="inline-flex whitespace-nowrap m-0 font-display font-extrabold text-bone-white uppercase leading-[0.8] tracking-[-0.045em]"
-              style={{ fontSize: name.fontSize ? `${name.fontSize}px` : '20vw', marginRight: '-0.02em' }}
+              style={{ fontSize: name.fontSize ? `${name.fontSize}px` : '20vw', marginLeft: `-${M_BEARING}em` }}
             >
               {NAME.split('').map((ch, i) => (
                 <span key={i} className="inline-block overflow-hidden pt-[0.12em] -mt-[0.12em] pb-[0.04em] px-[0.08em] -mx-[0.08em]" aria-hidden="true">
