@@ -1,22 +1,23 @@
 /**
  * ArchiveSection.jsx — the full archive as one scroll (used on Home and /work).
  *
- * Projects sit in groups (AI work, AR, Motion design, Web design, Scroll story, 3D). On desktop a sticky index
+ * Projects sit in groups (AI work, AR, Motion design, Web design, Scroll story, Shaders, 3D). On desktop a sticky index
  * in the left column follows the scroll: the item in view lights up, tapping an entry
  * scrolls to it.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { projects } from '../../data/projects';
 import ProjectCard from '../project/ProjectCard';
 
 export const pad = (n) => String(n).padStart(2, '0');
 
 const GROUPS = [
-  { id: 'ai-work', name: 'AI work', test: (p) => !['3D', 'Motion', 'Web', 'Story'].includes(p.group) && !/\bAR\b/.test(p.category) },
+  { id: 'ai-work', name: 'AI work', test: (p) => !['3D', 'Motion', 'Web', 'Story', 'Shader'].includes(p.group) && !/\bAR\b/.test(p.category) },
   { id: 'ar', name: 'AR', test: (p) => /\bAR\b/.test(p.category) },
   { id: 'motion', name: 'Motion design', test: (p) => p.group === 'Motion' },
   { id: 'web', name: 'Web design', test: (p) => p.group === 'Web' },
   { id: 'story', name: 'Scroll story', test: (p) => p.group === 'Story' },
+  { id: 'shaders', name: 'Shaders', test: (p) => p.group === 'Shader' },
   { id: '3d', name: '3D', test: (p) => p.group === '3D' },
 ];
 
@@ -52,12 +53,27 @@ export default function ArchiveSection() {
     return () => io.disconnect();
   }, []);
 
+  // The index can be taller than the screen: keep the current entry in view inside it
+  const indexRef = useRef(null);
+  useEffect(() => {
+    const nav = indexRef.current;
+    const entry = nav?.querySelector('[aria-current]');
+    if (!entry || nav.scrollHeight <= nav.clientHeight) return;
+    const y = entry.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
+    nav.scrollTo({ top: y - nav.clientHeight / 2, behavior: 'smooth' });
+  }, [activeItem]);
+
   return (
     <div className="shell pt-[var(--col-gap)] lg:pt-0">
       <div className="grid-12">
         {/* Desktop: sticky index */}
         <aside className="hidden lg:block lg:col-span-3">
-          <nav aria-label="Archive index" className="sticky top-28 [@media(max-height:780px)]:top-20 rule-t pt-4">
+          <nav
+            ref={indexRef}
+            aria-label="Archive index"
+            data-lenis-prevent
+            className="sticky top-28 [@media(max-height:780px)]:top-20 max-h-[calc(100vh-11rem)] [@media(max-height:780px)]:max-h-[calc(100vh-8.5rem)] overflow-y-auto no-scrollbar rule-t pt-4"
+          >
             {SECTIONS.map((g) => (
               <div key={g.id} className="mb-[clamp(8px,2vh,32px)] [@media(max-height:780px)]:mb-1.5">
                 <button
@@ -77,6 +93,7 @@ export default function ArchiveSection() {
                         <button
                           type="button"
                           onClick={() => scrollToId(`work-${p.slug}`)}
+                          aria-current={on ? 'true' : undefined}
                           className={`flex items-baseline gap-3 min-h-[clamp(21px,3vh,36px)] w-full text-left bg-transparent border-0 p-0 cursor-pointer t-label transition-colors duration-500 ${
                             on ? 'text-bone-white' : 'text-steel-mid hover:text-fog-light'
                           }`}

@@ -25,7 +25,7 @@ export default function LightboxGallery({ children, className = '' }) {
     const target = hit.closest('[data-lb-video]') || hit;
     setItems(els.map((el) => (el.dataset.lbVideo
       ? { video: el.dataset.lbVideo, src: el.dataset.lbPoster, alt: el.dataset.lbAlt || '' }
-      : { src: full(el.getAttribute('src')), alt: el.alt })));
+      : { src: full(el.getAttribute('src')), alt: el.alt, pixel: el.classList.contains('pixelated') })));
     setI(els.indexOf(target));
   };
 
@@ -117,7 +117,7 @@ export default function LightboxGallery({ children, className = '' }) {
                     initial={{ opacity: 0, scale: 0.985 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.3 }}
-                    className="max-w-full max-h-full object-contain select-none"
+                    className={`max-w-full max-h-full object-contain select-none ${item.pixel ? 'pixelated' : ''}`}
                     onClick={(e) => e.stopPropagation()}
                     draggable={false}
                   />

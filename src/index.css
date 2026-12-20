@@ -224,6 +224,23 @@ img { display: block; }
   transition: transform 1.4s var(--ease-film), filter 1.4s var(--ease-film);
 }
 .group:hover .frame img { transform: scale(1.04); }
+/* Pixel art keeps hard edges at any size */
+.pixelated { image-rendering: pixelated; }
+/* Before/after slider: an invisible range input over the whole frame (ShaderSections.jsx) */
+.compare-range {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  appearance: none;
+}
+.compare-range::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; }
+.compare-range::-moz-range-thumb { width: 1px; height: 100%; border: 0; }
 /* Bottom scrim so title-card type stays readable over any image */
 .scrim::after {
   content: '';

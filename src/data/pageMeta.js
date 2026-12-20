@@ -17,7 +17,7 @@ export const PAGES = {
   },
   '/work': {
     title: 'Archive | Manas Upadhyay (manasxz)',
-    description: 'Every project in one place: AI films, AR, motion design, interactive 3D websites and 3D tools by Manas Upadhyay.',
+    description: 'Every project in one place: AI films, AR, motion design, interactive 3D websites, Blender shaders and 3D tools by Manas Upadhyay.',
   },
   '/skills': {
     title: 'Skills & Tools | Manas Upadhyay (manasxz)',

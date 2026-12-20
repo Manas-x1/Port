@@ -2,6 +2,8 @@
  * projects.js — Centralized project case studies for AI Image/Video Creation & Filmmaking
  */
 
+import { shaders } from './shaders.js';
+
 export const projects = [
   {
     slug: 'kaliya-daman',
@@ -972,6 +974,8 @@ export const projects = [
       { src: '/projects/the-24th-hour/clips/03-black-hole.mp4', poster: '/projects/the-24th-hour/clips/03-black-hole.webp', caption: 'The last black hole' },
     ],
   },
+  // Blender shaders, one project each
+  ...shaders,
   {
     slug: 'stylized-river-generator',
     title: 'Stylized River Generator',

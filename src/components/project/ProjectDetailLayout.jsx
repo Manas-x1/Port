@@ -5,6 +5,7 @@
  *               title fitted to the full width, serif note, meta grid
  *   Overview:   description + numbered scope, tools line
  *   Scenes:     name, context and the scene with sound, loaded on tap  (project.scenes)
+ *   Shader:     before/after, breakdown, materials, facts               (project.shader)
  *   Stills:     grouped by part of the story                           (project.stills)
  *               or one wide frame + two-up                             (project.images)
  *   Videos:     muted shots that run only while on screen              (project.clips)
@@ -23,6 +24,7 @@ import HeroSlideshow from './HeroSlideshow';
 import MediaPlaceholder from './MediaPlaceholder';
 import ProjectLink from './ProjectLink';
 import ResearchSection from './ResearchSection';
+import ShaderSections from './ShaderSections';
 import useFitText from '../../hooks/useFitText';
 import useInView from '../../hooks/useInView';
 import useReveal from '../../hooks/useReveal';
@@ -148,15 +150,21 @@ function HeroMedia({ project }) {
       ) : !project.thumbnail ? (
         <MediaPlaceholder label="" />
       ) : (
-        <motion.img
-          src={project.thumbnail}
-          alt=""
-          fetchPriority="high"
-          initial={{ scale: 1.08, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 2.4, ease: EASE }}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+        <picture>
+          {/* Phones get the tall crop where a project has one */}
+          {project.heroImage && <source media="(max-width: 639px)" srcSet={project.heroImage.tall} sizes="100vw" />}
+          <motion.img
+            src={project.thumbnail}
+            srcSet={project.heroImage?.srcSet}
+            sizes={project.heroImage && 'max(100vw, 164svh)'}
+            alt={project.heroImage?.alt || ''}
+            fetchPriority="high"
+            initial={{ scale: 1.08, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 2.4, ease: EASE }}
+            className={`absolute inset-0 w-full h-full object-cover ${project.pixel ? 'pixelated' : ''}`}
+          />
+        </picture>
       )}
     </div>
   );
@@ -451,6 +459,9 @@ export default function ProjectDetailLayout({ project, index, nextProject }) {
         </section>
       )}
 
+      {/* ── Shader: before/after, breakdown, second scene, film, materials, facts ── */}
+      {project.shader && <ShaderSections project={project} Label={Label} start={n} />}
+
       {/* ── Stills ── */}
       {(project.stills?.length > 0 || project.images?.length > 0) && (
         <section className="section pt-0 [content-visibility:auto] [contain-intrinsic-size:auto_2400px]">
@@ -547,7 +558,7 @@ export default function ProjectDetailLayout({ project, index, nextProject }) {
           <ProjectLink project={nextProject} className="group block relative overflow-hidden">
             <div className="frame h-[70svh] min-h-[420px]">
               {nextProject.thumbnail ? (
-                <img src={nextProject.thumbnail} alt="" loading="lazy" className="opacity-50" />
+                <img src={nextProject.thumbnail} alt="" loading="lazy" className={`opacity-50 ${nextProject.pixel ? 'pixelated' : ''}`} />
               ) : (
                 <MediaPlaceholder label="" />
               )}

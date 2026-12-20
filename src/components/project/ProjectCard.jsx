@@ -11,7 +11,8 @@ import LoopVideo from '../ui/LoopVideo';
 export default function ProjectCard({ project, index, aspect = 'aspect-square lg:aspect-[4/3]', size = 'md', eager = false }) {
   const num = String(index + 1).padStart(2, '0');
   const titleClass = size === 'lg' ? 't-h2' : 't-h3';
-  const clips = project.clips?.map((c) => c.src) ?? [];
+  const clips = project.cardVideo ? [project.cardVideo] : project.clips?.map((c) => c.src) ?? [];
+  const still = project.card || { src: project.thumbnail }; // some projects have a crop made for the card
 
   return (
     <ProjectLink project={project} className="group block" aria-label={`${project.title}, ${project.category}`}>
@@ -19,7 +20,7 @@ export default function ProjectCard({ project, index, aspect = 'aspect-square lg
         {project.brand ? (
           <BrandBackdrop brand={project.brand} name={project.title} />
         ) : project.thumbnail ? (
-          <img src={project.thumbnail} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" className="brightness-[0.62] group-hover:brightness-[0.8]" />
+          <img src={still.src} srcSet={still.srcSet} sizes={still.srcSet && '(min-width: 1440px) 1000px, (min-width: 1024px) 70vw, (min-width: 640px) 94vw, 115vw'} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" className={`brightness-[0.62] group-hover:brightness-[0.8] ${project.pixel ? 'pixelated' : ''}`} />
         ) : (
           <MediaPlaceholder />
         )}
