@@ -4334,7 +4334,8 @@ void main() {
   float edge = pow(facing, uSoftness);
 
   // along the beam: quick fade-in at the opening, long fall-off toward the end
-  float along = smoothstep(0.0, max(uFadeIn, 0.0001), vAlong) * pow(1.0 - vAlong, 1.35);
+  // (clamped: MSAA extrapolates vAlong past 1 at the rim, and pow() of a negative is NaN, which the bloom spreads to black)
+  float along = smoothstep(0.0, max(uFadeIn, 0.0001), vAlong) * pow(max(1.0 - vAlong, 0.0), 1.35);
 
   // dust: slow billows sliding down the beam, plus a faint sparkle of motes
   vec3 p = vWorldPosition;
@@ -4811,7 +4812,8 @@ void main() {
 					float bloomAlpha = max( bloom.r, max( bloom.g, bloom.b ) );
 					gl_FragColor = vec4( bloom, bloomAlpha );
 
-				}`})}};CT.BlurDirectionX=new L(1,0),CT.BlurDirectionY=new L(0,1);var wT=.92,TT=.5,ET=.62,eE=.85,tE={low:0,medium:2,high:4},nE=class extends xT{target;constructor(e,t,n){super(e,t),this.target=n,this.needsSwap=!1}render(e,t,n,r,i){super.render(e,t,this.target,r,i)}},rE=class extends CT{source;quad=new mT;dirX=new L(1,0);dirY=new L(0,1);savedClear=new z;constructor(e,t){super(e,0,ET,wT),this.source=t,this.needsSwap=!1,this.materialHighPassFilter.uniforms.smoothWidth.value=TT}get texture(){return this.renderTargetsHorizontal[0].texture}render(e){e.getClearColor(this.savedClear);let t=e.getClearAlpha(),n=e.autoClear;e.autoClear=!1,e.setClearColor(this.clearColor,0);let r=this.materialHighPassFilter.uniforms;r.tDiffuse.value=this.source.texture,r.luminosityThreshold.value=this.threshold,this.quad.material=this.materialHighPassFilter,e.setRenderTarget(this.renderTargetBright),e.clear(),this.quad.render(e);let i=this.renderTargetBright;for(let t=0;t<this.nMips;t++){let n=this.separableBlurMaterials[t];this.quad.material=n,n.uniforms.colorTexture.value=i.texture,n.uniforms.direction.value=this.dirX,e.setRenderTarget(this.renderTargetsHorizontal[t]),e.clear(),this.quad.render(e),n.uniforms.colorTexture.value=this.renderTargetsHorizontal[t].texture,n.uniforms.direction.value=this.dirY,e.setRenderTarget(this.renderTargetsVertical[t]),e.clear(),this.quad.render(e),i=this.renderTargetsVertical[t]}let a=this.compositeMaterial.uniforms;a.bloomStrength.value=this.strength,a.bloomRadius.value=this.radius,a.bloomTintColors.value=this.bloomTintColors,this.quad.material=this.compositeMaterial,e.setRenderTarget(this.renderTargetsHorizontal[0]),e.clear(),this.quad.render(e),e.setClearColor(this.savedClear,t),e.autoClear=n}dispose(){super.dispose(),this.quad.dispose()}},iE=`
+				}`})}};CT.BlurDirectionX=new L(1,0),CT.BlurDirectionY=new L(0,1);var wT=.92,TT=.5,ET=.62,eE=.85,tE={low:0,medium:2,high:4},nE=class extends xT{target;constructor(e,t,n){super(e,t),this.target=n,this.needsSwap=!1}render(e,t,n,r,i){super.render(e,t,this.target,r,i)}},rE=class extends CT{source;quad=new mT;dirX=new L(1,0);dirY=new L(0,1);savedClear=new z;constructor(e,t){super(e,0,ET,wT),this.source=t,this.needsSwap=!1,this.materialHighPassFilter.uniforms.smoothWidth.value=TT;let n=this.materialHighPassFilter;n.fragmentShader=n.fragmentShader.replace(`vec4 texel = texture2D( tDiffuse, vUv );`,`vec4 texel = texture2D( tDiffuse, vUv );
+			if ( ! ( texel.r >= 0.0 && texel.g >= 0.0 && texel.b >= 0.0 ) || max( texel.r, max( texel.g, texel.b ) ) > 1.0e4 ) texel = vec4( 0.0 );`),n.needsUpdate=!0}get texture(){return this.renderTargetsHorizontal[0].texture}render(e){e.getClearColor(this.savedClear);let t=e.getClearAlpha(),n=e.autoClear;e.autoClear=!1,e.setClearColor(this.clearColor,0);let r=this.materialHighPassFilter.uniforms;r.tDiffuse.value=this.source.texture,r.luminosityThreshold.value=this.threshold,this.quad.material=this.materialHighPassFilter,e.setRenderTarget(this.renderTargetBright),e.clear(),this.quad.render(e);let i=this.renderTargetBright;for(let t=0;t<this.nMips;t++){let n=this.separableBlurMaterials[t];this.quad.material=n,n.uniforms.colorTexture.value=i.texture,n.uniforms.direction.value=this.dirX,e.setRenderTarget(this.renderTargetsHorizontal[t]),e.clear(),this.quad.render(e),n.uniforms.colorTexture.value=this.renderTargetsHorizontal[t].texture,n.uniforms.direction.value=this.dirY,e.setRenderTarget(this.renderTargetsVertical[t]),e.clear(),this.quad.render(e),i=this.renderTargetsVertical[t]}let a=this.compositeMaterial.uniforms;a.bloomStrength.value=this.strength,a.bloomRadius.value=this.radius,a.bloomTintColors.value=this.bloomTintColors,this.quad.material=this.compositeMaterial,e.setRenderTarget(this.renderTargetsHorizontal[0]),e.clear(),this.quad.render(e),e.setClearColor(this.savedClear,t),e.autoClear=n}dispose(){super.dispose(),this.quad.dispose()}},iE=`
 varying vec2 vUv;
 
 void main() {
@@ -4846,6 +4848,8 @@ float hash12(vec2 p) {
 
 void main() {
   vec3 c = texture2D(tDiffuse, vUv).rgb;
+  // A NaN texel must not poison the frame: treat it as black.
+  if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) c = vec3(0.0);
 
   // --- highlight diffusion: bright areas breathe softly into their darker neighbours ---
   // (lighten-only, so mid-tone detail and silhouettes stay crisp)
@@ -4860,10 +4864,13 @@ void main() {
             + texture2D(tDiffuse, vUv + r * vec2(-1.55, -1.55)).rgb;
   soft *= 0.125;
   float softLuma = dot(soft, LUMA);
+  if (!(softLuma >= 0.0)) { soft = c; softLuma = dot(c, LUMA); }
   c += max(soft - c, 0.0) * uDiffusion * smoothstep(0.3, 1.1, softLuma);
 
   // --- bloom ---------------------------------------------------------------
-  c += texture2D(tBloom, vUv).rgb * uBloomMix;
+  vec3 bloom = texture2D(tBloom, vUv).rgb;
+  if (!(bloom.r >= 0.0 && bloom.g >= 0.0 && bloom.b >= 0.0)) bloom = vec3(0.0);
+  c += bloom * uBloomMix;
 
   // --- saturation ----------------------------------------------------------
   float l = dot(c, LUMA);

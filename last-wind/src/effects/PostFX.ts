@@ -80,6 +80,15 @@ class BloomPass extends UnrealBloomPass {
     this.source = source;
     this.needsSwap = false;
     this.materialHighPassFilter.uniforms['smoothWidth'].value = BLOOM_KNEE;
+    // One NaN/Inf pixel in the HDR scene would be smeared by the blur chain into large black blocks.
+    // Drop such texels before they enter the bloom.
+    const highPass = this.materialHighPassFilter;
+    highPass.fragmentShader = highPass.fragmentShader.replace(
+      'vec4 texel = texture2D( tDiffuse, vUv );',
+      `vec4 texel = texture2D( tDiffuse, vUv );
+			if ( ! ( texel.r >= 0.0 && texel.g >= 0.0 && texel.b >= 0.0 ) || max( texel.r, max( texel.g, texel.b ) ) > 1.0e4 ) texel = vec4( 0.0 );`,
+    );
+    highPass.needsUpdate = true;
   }
 
   /** The composited bloom (linear HDR, already multiplied by `strength`). */
@@ -181,6 +190,8 @@ float hash12(vec2 p) {
 
 void main() {
   vec3 c = texture2D(tDiffuse, vUv).rgb;
+  // A NaN texel must not poison the frame: treat it as black.
+  if (!(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0)) c = vec3(0.0);
 
   // --- highlight diffusion: bright areas breathe softly into their darker neighbours ---
   // (lighten-only, so mid-tone detail and silhouettes stay crisp)
@@ -195,10 +206,13 @@ void main() {
             + texture2D(tDiffuse, vUv + r * vec2(-1.55, -1.55)).rgb;
   soft *= 0.125;
   float softLuma = dot(soft, LUMA);
+  if (!(softLuma >= 0.0)) { soft = c; softLuma = dot(c, LUMA); }
   c += max(soft - c, 0.0) * uDiffusion * smoothstep(0.3, 1.1, softLuma);
 
   // --- bloom ---------------------------------------------------------------
-  c += texture2D(tBloom, vUv).rgb * uBloomMix;
+  vec3 bloom = texture2D(tBloom, vUv).rgb;
+  if (!(bloom.r >= 0.0 && bloom.g >= 0.0 && bloom.b >= 0.0)) bloom = vec3(0.0);
+  c += bloom * uBloomMix;
 
   // --- saturation ----------------------------------------------------------
   float l = dot(c, LUMA);

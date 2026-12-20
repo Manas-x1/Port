@@ -112,7 +112,8 @@ void main() {
   float edge = pow(facing, uSoftness);
 
   // along the beam: quick fade-in at the opening, long fall-off toward the end
-  float along = smoothstep(0.0, max(uFadeIn, 0.0001), vAlong) * pow(1.0 - vAlong, 1.35);
+  // (clamped: MSAA extrapolates vAlong past 1 at the rim, and pow() of a negative is NaN, which the bloom spreads to black)
+  float along = smoothstep(0.0, max(uFadeIn, 0.0001), vAlong) * pow(max(1.0 - vAlong, 0.0), 1.35);
 
   // dust: slow billows sliding down the beam, plus a faint sparkle of motes
   vec3 p = vWorldPosition;
