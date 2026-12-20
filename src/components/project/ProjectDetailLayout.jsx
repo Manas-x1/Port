@@ -164,13 +164,13 @@ function HeroMedia({ project }) {
 
 // One line of the title, sized to span the full width of the shell
 function FitLine({ children, delay = 0 }) {
-  const { boxRef, textRef, fontSize } = useFitText();
+  const { boxRef, textRef, fontSize, inkOffset } = useFitText({ ink: true });
   return (
     <span ref={boxRef} className="block w-full overflow-hidden pb-[0.04em]">
       <motion.span
         ref={textRef}
         className="inline-block whitespace-nowrap"
-        style={{ fontSize: fontSize ? `${fontSize}px` : '14vw', marginRight: '-0.02em' }}
+        style={{ fontSize: fontSize ? `${fontSize}px` : '14vw', marginLeft: `${inkOffset}em` }}
         initial={{ y: '105%' }}
         animate={{ y: '0%' }}
         transition={{ duration: 1.4, delay, ease: EASE }}

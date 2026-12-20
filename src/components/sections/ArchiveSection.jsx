@@ -108,7 +108,8 @@ export default function ArchiveSection() {
               <div className="space-y-[var(--col-gap)]">
                 {g.items.map(({ p, i }) => (
                   <div key={p.slug} id={`work-${p.slug}`} data-slug={p.slug} data-group={g.id} className="reveal">
-                    <ProjectCard project={p} index={i} aspect="aspect-[4/5] sm:aspect-[16/10]" size="lg" />
+                    {/* No media yet: a slim card, so an empty frame never fills the screen */}
+                    <ProjectCard project={p} index={i} aspect={p.thumbnail ? 'aspect-[4/5] sm:aspect-[16/10]' : 'aspect-[3/2] sm:aspect-[3/1]'} size="lg" />
                   </div>
                 ))}
               </div>

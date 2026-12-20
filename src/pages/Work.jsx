@@ -1,17 +1,17 @@
 /**
  * Work.jsx — the archive page: title card + the shared ArchiveSection.
  */
-import React, { useEffect } from 'react';
+import React from 'react';
 import { projects } from '../data/projects';
 import Footer from '../components/layout/Footer';
 import PageHeader from '../components/ui/PageHeader';
 import ArchiveSection, { pad } from '../components/sections/ArchiveSection';
 import useReveal from '../hooks/useReveal';
+import usePageMeta from '../hooks/usePageMeta';
+import { PAGES } from '../data/pageMeta';
 
 export default function Work() {
-  useEffect(() => {
-    document.title = 'Archive | Manas Upadhyay (manasxz)';
-  }, []);
+  usePageMeta(PAGES['/work']);
   useReveal();
 
   return (

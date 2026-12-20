@@ -13,8 +13,9 @@ import HalftoneBackground from './halftone/HalftoneBackground';
 const EASE = [0.16, 1, 0.3, 1];
 
 function readEntered() {
-  // Only the home page gets the title card; a shared project link opens straight to it
-  if (typeof window !== 'undefined' && window.location.pathname !== '/') return true;
+  // Only the home page gets the title card; a shared project link opens straight to it, and so does
+  // a link to a section (/contact redirects to /#contact)
+  if (typeof window !== 'undefined' && (window.location.pathname !== '/' || window.location.hash)) return true;
   try {
     return sessionStorage.getItem('portfolio_entered') === 'true';
   } catch {
@@ -22,14 +23,31 @@ function readEntered() {
   }
 }
 
-function Rise({ children, delay = 0, className = '' }) {
+// True once the title's fonts are in (index.html loads them), or after a second and a half without
+// them: a slow connection should not hold the name back for long
+function useTitleFonts() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const done = () => live && setReady(true);
+    const timer = setTimeout(done, 1500);
+    Promise.resolve(window.__titleFonts).then(done, done);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, []);
+  return ready;
+}
+
+function Rise({ children, delay = 0, go = true, className = '' }) {
   return (
     // side padding (pulled back with negative margin) so italic overhangs aren't clipped
     <span className={`block overflow-hidden pt-[0.12em] -mt-[0.12em] pb-[0.06em] px-[0.12em] -mx-[0.12em] ${className}`}>
       <motion.span
         className="block"
         initial={{ y: '110%' }}
-        animate={{ y: '0%' }}
+        animate={go ? { y: '0%' } : undefined}
         transition={{ duration: 1.4, delay, ease: EASE }}
       >
         {children}
@@ -45,6 +63,7 @@ export default function LoadingScreen() {
   const [isTransitionLoading, setIsTransitionLoading] = useState(false);
   const lastPath = useRef(location.pathname);
   const enterRef = useRef(null);
+  const titleReady = useTitleFonts();
 
   const handleEnterSite = () => {
     setHasEntered(true);
@@ -139,12 +158,12 @@ export default function LoadingScreen() {
               <div>
                 {/* optical alignment: both lines are nudged so their ink, not their boxes, starts on the column edge
                     (the italic A leans 0.083em out; Inter Tight's M sits 0.037em in) */}
-                <Rise delay={0.3} className="t-serif text-fog-light text-3xl sm:text-5xl mb-2 sm:mb-3 indent-[0.083em]">
+                <Rise go={titleReady} delay={0.3} className="t-serif text-fog-light text-3xl sm:text-5xl mb-2 sm:mb-3 indent-[0.083em]">
                   A portfolio by
                 </Rise>
                 <h1 className="m-0 font-title font-extrabold uppercase leading-[0.9] tracking-[-0.035em] text-bone-white [font-kerning:normal] indent-[-0.037em]" style={{ fontSize: 'clamp(52px, 14vw, 190px)' }}>
-                  <Rise delay={0.45}>Manas</Rise>
-                  <Rise delay={0.6}>Upadhyay</Rise>
+                  <Rise go={titleReady} delay={0.45}>Manas</Rise>
+                  <Rise go={titleReady} delay={0.6}>Upadhyay</Rise>
                 </h1>
               </div>
 

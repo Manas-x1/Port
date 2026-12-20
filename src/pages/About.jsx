@@ -2,7 +2,7 @@
  * About.jsx — Story & vision.
  * Title card with portrait → chronology → closing call to action → footer.
  */
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy } from 'react';
 
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -10,6 +10,8 @@ import Footer from '../components/layout/Footer';
 import { openContact } from '../data/contact';
 import PageHeader from '../components/ui/PageHeader';
 import TimelineSection from '../components/sections/TimelineSection';
+import usePageMeta from '../hooks/usePageMeta';
+import { PAGES } from '../data/pageMeta';
 
 // WebGL glass effect, loaded in its own chunk
 const FluidGlass = lazy(() => import('../components/ui/FluidGlass'));
@@ -17,9 +19,7 @@ const FluidGlass = lazy(() => import('../components/ui/FluidGlass'));
 const EASE = [0.16, 1, 0.3, 1];
 
 export default function About() {
-  useEffect(() => {
-    document.title = 'About Manas Upadhyay (manasxz) | Biography & AI Filmmaking Vision';
-  }, []);
+  usePageMeta(PAGES['/about']);
 
   return (
     <div className="w-full bg-void-black text-bone-white min-h-screen">

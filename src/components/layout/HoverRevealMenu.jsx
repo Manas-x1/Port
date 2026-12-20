@@ -7,12 +7,14 @@ import React, { useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Instagram, Linkedin, Mail } from 'lucide-react';
 import goTo from '../../utils/goTo';
+import useDialogFocus from '../../hooks/useDialogFocus';
 import { CONTACT, SOCIALS, NAV_LINKS } from '../../data/contact';
 
 export default function HoverRevealMenu({ isOpen, onClose }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const closeRef = useRef(null);
+  const overlayRef = useRef(null);
+  useDialogFocus(isOpen, overlayRef);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -24,12 +26,8 @@ export default function HoverRevealMenu({ isOpen, onClose }) {
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? 'hidden' : '';
-    if (isOpen) {
-      window.__lenis?.stop();
-      closeRef.current?.focus({ preventScroll: true });
-    } else {
-      window.__lenis?.start();
-    }
+    if (isOpen) window.__lenis?.stop();
+    else window.__lenis?.start();
     return () => {
       document.body.style.overflow = '';
       window.__lenis?.start();
@@ -39,12 +37,12 @@ export default function HoverRevealMenu({ isOpen, onClose }) {
   const isActive = (path) => !path.includes('#') && location.pathname === path;
 
   return (
-    <div className={`menu-overlay ${isOpen ? 'is-open' : ''}`} aria-hidden={!isOpen} inert={!isOpen}>
+    // data-lenis-prevent: Lenis swallows the wheel while it is stopped, and on short screens the menu scrolls
+    <div ref={overlayRef} data-lenis-prevent="" className={`menu-overlay ${isOpen ? 'is-open' : ''}`} aria-hidden={!isOpen} inert={!isOpen}>
       <div className="shell min-h-full flex flex-col">
         <div className="flex justify-between items-center py-3 sm:py-5">
           <span className="t-label text-steel-mid">Index</span>
           <button
-            ref={closeRef}
             type="button"
             onClick={onClose}
             className="inline-flex items-center gap-3 h-10 px-4 t-label text-bone-white border border-bone-white/25 hover:bg-bone-white hover:text-void-black transition-colors duration-500 cursor-pointer"

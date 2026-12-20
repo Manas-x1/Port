@@ -1,6 +1,7 @@
 /**
  * ContactForm.jsx — the inquiry form, used inside ContactModal.
- * Delivery: Google Apps Script web app, formsubmit fallback.
+ * Delivery: Google Apps Script web app; if that can't be reached, formsubmit. If neither
+ * takes the message the form says so, keeps what was typed and offers it as an email.
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
@@ -11,15 +12,60 @@ const GOOGLE_SCRIPT_WEBAPP_URL =
   import.meta.env.VITE_GOOGLE_SCRIPT_URL ||
   'https://script.google.com/macros/s/AKfycbzm0jdhEzYXWf5sLnTq1jsNpFPy0-qIqPGbJWS2p-q4l1M3H5i3thfp76sdBhMrEtA9Zw/exec';
 
+const FORMSUBMIT_URL = 'https://formsubmit.co/ajax/a90978561c3a896b86981efe33dff306';
+
 const EASE = [0.16, 1, 0.3, 1];
 const EMPTY = { name: '', email: '', message: '' };
+const TIMEOUT = 20000;
+
+const isValidEmail = (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
+
+// One message per field, or nothing when it is fine
+const CHECKS = {
+  name: (v) => (v.trim() ? '' : 'Enter your name'),
+  email: (v) => (isValidEmail(v) ? '' : 'Enter a valid email'),
+  message: (v) => (v.trim() ? '' : 'Write a short message'),
+};
+
+// The script answers without CORS, so the reply can't be read: only a request that never
+// got through (offline, blocked, timed out) counts as a failure here
+async function sendToScript(payload) {
+  await fetch(GOOGLE_SCRIPT_WEBAPP_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(TIMEOUT),
+  });
+}
+
+async function sendToFormsubmit(payload) {
+  const res = await fetch(FORMSUBMIT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      ...payload,
+      _subject: `New Portfolio Inquiry from ${payload.name}`,
+      _template: 'table',
+      _captcha: 'false',
+    }),
+    signal: AbortSignal.timeout(TIMEOUT),
+  });
+  const data = await res.json();
+  // It answers 200 even when it refuses a message, so the flag has to say yes too
+  if (!res.ok || String(data.success) !== 'true') throw new Error(data.message || 'Submission failed');
+}
+
+// The same message as a ready-to-send email
+const mailtoFor = ({ name, email, message }) =>
+  `mailto:${CONTACT.email}?subject=${encodeURIComponent(`Portfolio inquiry from ${name}`)}&body=${encodeURIComponent(`${message}\n\n${name}\n${email}`)}`;
 
 function Field({ id, label, error, children }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-4">
         <label htmlFor={id} className="t-label text-steel-mid">{label}</label>
-        {error && <span className="t-label text-ember-orange normal-case tracking-normal">{error}</span>}
+        {error && <span id={`${id}-error`} className="t-label text-ember-orange normal-case tracking-normal">{error}</span>}
       </div>
       {children}
     </div>
@@ -33,10 +79,12 @@ function Field({ id, label, error, children }) {
  */
 export default function ContactForm({ idPrefix = 'cf', onSent, autoFocus = false }) {
   const [formData, setFormData] = useState(EMPTY);
-  const [emailError, setEmailError] = useState('');
+  const [errors, setErrors] = useState({});
+  const [sendFailed, setSendFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const firstFieldRef = useRef(null);
+  const alertRef = useRef(null);
 
   useEffect(() => {
     // Skip on touch screens so the keyboard doesn't jump up uninvited
@@ -51,21 +99,28 @@ export default function ContactForm({ idPrefix = 'cf', onSent, autoFocus = false
     return () => clearTimeout(timer);
   }, [isSubmitted, onSent]);
 
-  const isValidEmail = (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
+  // The notice appears above the button that was just pressed: make sure it is on screen
+  useEffect(() => {
+    if (sendFailed) alertRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [sendFailed]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    if (name === 'email' && emailError && isValidEmail(value)) setEmailError('');
+    // A field stops complaining as soon as it is right
+    if (errors[name] && !CHECKS[name](value)) setErrors((prev) => ({ ...prev, [name]: '' }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!isValidEmail(formData.email)) {
-      setEmailError('Enter a valid email');
+    const found = Object.fromEntries(Object.entries(CHECKS).map(([k, check]) => [k, check(formData[k])]));
+    setErrors(found);
+    const firstBad = Object.keys(found).find((k) => found[k]);
+    if (firstBad) {
+      e.currentTarget.elements[firstBad]?.focus();
       return;
     }
-    setEmailError('');
+    setSendFailed(false);
     setIsSubmitting(true);
 
     const payload = {
@@ -75,32 +130,11 @@ export default function ContactForm({ idPrefix = 'cf', onSent, autoFocus = false
     };
 
     try {
-      if (GOOGLE_SCRIPT_WEBAPP_URL) {
-        await fetch(GOOGLE_SCRIPT_WEBAPP_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload),
-        });
-        setIsSubmitted(true);
-      } else {
-        const res = await fetch('https://formsubmit.co/ajax/a90978561c3a896b86981efe33dff306', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({
-            ...payload,
-            _subject: `New Portfolio Inquiry from ${payload.name}`,
-            _template: 'table',
-            _captcha: 'false',
-          }),
-        });
-        const data = await res.json();
-        if (data.success === 'true' || res.ok) setIsSubmitted(true);
-        else throw new Error(data.message || 'Submission failed');
-      }
-    } catch (err) {
-      console.warn('Submission notice:', err);
+      await sendToScript(payload).catch(() => sendToFormsubmit(payload));
       setIsSubmitted(true);
+    } catch (err) {
+      console.warn('Message not sent:', err);
+      setSendFailed(true);
     } finally {
       setIsSubmitting(false);
     }
@@ -134,28 +168,36 @@ export default function ContactForm({ idPrefix = 'cf', onSent, autoFocus = false
   }
 
   const id = (n) => `${idPrefix}-${n}`;
+  // What every input shares: its value, and how it looks and reads when it is wrong
+  const field = (n) => ({
+    id: id(n),
+    name: n,
+    required: true,
+    value: formData[n],
+    onChange: handleChange,
+    'aria-invalid': !!errors[n],
+    'aria-describedby': errors[n] ? `${id(n)}-error` : undefined,
+    style: errors[n] ? { borderColor: 'var(--color-ember-orange)' } : undefined,
+  });
 
   return (
     <form onSubmit={handleSubmit} className="space-y-7" noValidate>
-      <Field id={id('name')} label="Name">
-        <input ref={firstFieldRef} id={id('name')} type="text" name="name" required autoComplete="name" value={formData.name} onChange={handleChange} />
+      <Field id={id('name')} label="Name" error={errors.name}>
+        <input ref={firstFieldRef} type="text" autoComplete="name" {...field('name')} />
       </Field>
-      <Field id={id('email')} label="Email" error={emailError}>
-        <input
-          id={id('email')}
-          type="email"
-          name="email"
-          required
-          autoComplete="email"
-          aria-invalid={!!emailError}
-          value={formData.email}
-          onChange={handleChange}
-          style={emailError ? { borderColor: 'var(--color-ember-orange)' } : undefined}
-        />
+      <Field id={id('email')} label="Email" error={errors.email}>
+        <input type="email" autoComplete="email" {...field('email')} />
       </Field>
-      <Field id={id('message')} label="Message">
-        <textarea id={id('message')} name="message" required rows={5} value={formData.message} onChange={handleChange} className="resize-none" />
+      <Field id={id('message')} label="Message" error={errors.message}>
+        <textarea rows={5} className="resize-none" {...field('message')} />
       </Field>
+
+      {sendFailed && (
+        <p ref={alertRef} role="alert" className="t-body text-bone-white border border-ember-orange px-4 py-3">
+          That didn&rsquo;t send. Your message is still here: try again, or{' '}
+          <a href={mailtoFor(formData)} className="underline underline-offset-4 hover:text-ember-orange">send it as an email</a>.
+        </p>
+      )}
 
       <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full disabled:opacity-60">
         {isSubmitting ? (

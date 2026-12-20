@@ -2,7 +2,7 @@
  * Skills.jsx — Skills & tools page.
  * Title card → disciplines in full → every tool in one list → call to action → footer.
  */
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import Footer from '../components/layout/Footer';
 import { openContact } from '../data/contact';
@@ -12,14 +12,14 @@ import ToolLogo from '../components/ui/ToolLogo';
 import { SkillsIndex } from '../components/sections/SkillsSection';
 import { SKILL_CATEGORIES } from '../data/skills';
 import useReveal from '../hooks/useReveal';
+import usePageMeta from '../hooks/usePageMeta';
+import { PAGES } from '../data/pageMeta';
 
 const ALL_TOOLS = [...new Set(SKILL_CATEGORIES.flatMap((c) => c.skills))];
 const pad = (n) => String(n).padStart(2, '0');
 
 export default function Skills() {
-  useEffect(() => {
-    document.title = 'Skills & Tools | Manas Upadhyay (manasxz)';
-  }, []);
+  usePageMeta(PAGES['/skills']);
   useReveal();
 
   return (
@@ -67,7 +67,7 @@ export default function Skills() {
           <h2 className="col-span-4 lg:col-span-8 m-0 t-h1 text-bone-white">
             See it <span className="t-serif">in use</span>
           </h2>
-          <div className="col-span-4 lg:col-start-9 lg:col-span-4 flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 justify-end">
+          <div className="col-span-4 lg:col-start-9 lg:col-span-4 self-end flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 lg:justify-end">
             <Link to="/work" className="btn btn-primary">
               See the work <span aria-hidden="true">→</span>
             </Link>

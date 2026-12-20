@@ -2,13 +2,17 @@
  * ContactModal.jsx — the inquiry form in a dialog (opened from the navbar's "Reach out").
  * Phones: a sheet rising from the bottom. Larger screens: a centred panel.
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ContactForm from './ContactForm';
+import useDialogFocus from '../../hooks/useDialogFocus';
 
 const EASE = [0.16, 1, 0.3, 1];
 
 export default function ContactModal({ isOpen, onClose }) {
+  const panelRef = useRef(null);
+  useDialogFocus(isOpen, panelRef);
+
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape' && isOpen) onClose();
@@ -40,6 +44,9 @@ export default function ContactModal({ isOpen, onClose }) {
           onClick={onClose}
         >
           <motion.div
+            ref={panelRef}
+            // Lenis swallows the wheel and touches while it is stopped; this panel scrolls on its own
+            data-lenis-prevent=""
             role="dialog"
             aria-modal="true"
             aria-labelledby="contact-modal-title"
@@ -47,7 +54,7 @@ export default function ContactModal({ isOpen, onClose }) {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 24, opacity: 0 }}
             transition={{ duration: 0.8, ease: EASE }}
-            className="relative w-full sm:max-w-xl bg-[#0a0a0a] border-t sm:border border-bone-white/15 px-5 pt-5 pb-8 sm:p-10 text-bone-white max-h-[92svh] overflow-y-auto"
+            className="relative w-full sm:max-w-xl bg-[#0a0a0a] border-t sm:border border-bone-white/15 px-5 pt-5 pb-8 sm:p-10 text-bone-white max-h-[92svh] overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4 rule-b pb-4 mb-8">

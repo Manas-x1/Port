@@ -60,11 +60,11 @@ export default function AboutSection() {
             transition={{ duration: 1.2, delay: 0.15, ease: EASE }}
             className="col-span-4 lg:col-start-8 lg:col-span-5 lg:pt-3 space-y-6"
           >
-            <p className="t-lead text-bone-white m-0">
+            <p className="t-lead text-bone-white">
               I am Manas Upadhyay (manasxz), a multidisciplinary AI content creator, 3D artist, visual designer
               and video editor. I craft cinematic mythologies, sci-fi worlds and immersive visual narratives.
             </p>
-            <p className="t-body text-fog-light m-0">
+            <p className="t-body text-fog-light">
               I combine generative workflows (Higgsfield, Google Flow) and reasoning pipelines (Claude &amp; GPT)
               with 3D production in Blender and Substance, and finish in DaVinci Resolve and Premiere Pro, to build
               visual experiences that bridge ancient storytelling with future technology.

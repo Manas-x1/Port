@@ -36,7 +36,7 @@ export default function ProjectCard({ project, index, aspect = 'aspect-square lg
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute right-[6%] top-1/2 -translate-y-1/2 z-[1] font-display font-extrabold leading-none tracking-[-0.05em] select-none ${project.thumbnail ? 'text-bone-white/[0.18]' : 'text-bone-white/[0.12]'}`}
-          style={{ fontSize: size === 'lg' ? 'clamp(140px, 30vw, 420px)' : 'clamp(120px, 22vw, 300px)' }}
+          style={{ fontSize: !project.thumbnail ? 'clamp(110px, 17vw, 240px)' : size === 'lg' ? 'clamp(140px, 30vw, 420px)' : 'clamp(120px, 22vw, 300px)' }}
         >
           {num}
         </span>

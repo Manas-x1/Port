@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="Manas Upadhyay (manasxz) — AI content creator, 3D artist and visual designer crafting cinematic AI films and worlds." />
+    <!-- These are the home page's. scripts/prerender-pages.mjs fills them in for every other page after the build -->
+    <link rel="canonical" href="https://manasxz.qzz.io/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Manas Upadhyay (manasxz) | AI Content Creator, 3D Artist & Visual Designer" />
     <meta property="og:description" content="Cinematic AI films, 3D motion and visual design." />
@@ -21,11 +23,27 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <title>Manas Upadhyay (manasxz) | AI Content Creator, 3D Artist & Visual Designer</title>
+    <!-- Who the site is about, for search engines -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Manas Upadhyay",
+        "alternateName": "manasxz",
+        "url": "https://manasxz.qzz.io/",
+        "image": "https://manasxz.qzz.io/portrait.webp",
+        "jobTitle": ["AI Content Creator", "3D Artist", "Visual Designer", "Video Editor"],
+        "sameAs": [
+          "https://www.instagram.com/someone_on.the_internet",
+          "https://www.linkedin.com/in/manas-u-33245a288"
+        ]
+      }
+    </script>
     <!-- The title card's baked first halftone frame, fetched alongside the JS (only when the card
          will show) and kept as bytes, so the card's first paint can already include it -->
     <script>
       try {
-        if (location.pathname === '/' && sessionStorage.getItem('portfolio_entered') !== 'true') {
+        if (location.pathname === '/' && !location.hash && sessionStorage.getItem('portfolio_entered') !== 'true') {
           window.__earthrisePoster = fetch('/earthrise-poster.bin')
             .then(function (r) { return r.ok ? r.arrayBuffer() : null; })
             .then(function (b) { return (window.__earthrisePoster = b && new Uint8Array(b)); }, function () { return null; });
@@ -34,10 +52,26 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- A normal stylesheet link would hold back the JavaScript until Google answers. Loading it as a
+         print sheet and switching it on when it lands doesn't. The title card waits for its two faces
+         (window.__titleFonts) before the name rises, so it never appears in a fallback font -->
+    <script>
+      window.__titleFonts = new Promise(function (ok) { window.__fontsLanded = ok; }).then(function () {
+        return Promise.all([document.fonts.load('800 1em "Inter Tight"'), document.fonts.load('italic 1em "Instrument Serif"')]);
+      });
+    </script>
     <link
       href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500&family=Instrument+Serif:ital@1&family=Inter:wght@300;400;500&family=Inter+Tight:wght@800&family=Outfit:wght@100..900&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'; window.__fontsLanded()"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500&family=Instrument+Serif:ital@1&family=Inter:wght@300;400;500&family=Inter+Tight:wght@800&family=Outfit:wght@100..900&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body>
     <div id="root"></div>

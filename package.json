@@ -8,8 +8,10 @@
     "bake:poster": "node scripts/bake-earthrise-poster.mjs",
     "build:room": "node scripts/build-room.mjs",
     "build:24th-hour": "node scripts/build-24th-hour.mjs",
+    "share-images": "node scripts/make-share-images.mjs",
     "prebuild": "npm run bake:poster",
     "build": "vite build",
+    "postbuild": "node scripts/prerender-pages.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
