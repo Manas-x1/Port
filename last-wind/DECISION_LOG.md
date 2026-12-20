@@ -1,0 +1,15 @@
+# Decision Log
+
+| # | Date | Decision | Why |
+|---|---|---|---|
+| 001 | 2026-12-20 | The game lives in its own folder (`last-wind/`) with its own `package.json`, alongside the portfolio's other sub-apps. | Keeps the game self-contained and deployable on its own; nothing in the portfolio is touched. |
+| 002 | 2026-12-20 | Three.js 0.187 `WebGLRenderer`, TypeScript strict, Vite. No other runtime dependencies; no physics library. | The brief mandates Three.js + TS. The cloth needs believable motion, not rigid-body physics — a small custom Verlet sim is cheaper and more controllable. |
+| 003 | 2026-12-20 | Everything is procedural: geometry built in code, audio synthesised with Web Audio. No model, texture or audio files. | Zero licensing risk, tiny download, and a consistent handcrafted low-poly look that agents can author in parallel. |
+| 004 | 2026-12-20 | Contract-first multi-agent workflow: the director wrote `src/core/types.ts` (all system interfaces, events, chapter/route/story data shapes) before any specialist started; one owner per file. | Lets seven specialists build in parallel without competing implementations; integration happens against interfaces. |
+| 005 | 2026-12-20 | Perspective camera with a long lens (fov 30°, 30 m, 38° pitch) instead of a true orthographic camera. | Reads as isometric but keeps atmospheric perspective, fog depth and scale — essential for monumental reveals. |
+| 006 | 2026-12-20 | Cloth route = ordered `ClothBeat`s that are loose attractors, not waypoints. Travel and release are always wind-motivated (a gust lifts it); it never teleports during play. | The cloth must not behave like a navigation marker (brief §7–8). |
+| 007 | 2026-12-20 | Story logic is data (`StoryBeat` = trigger + ordered actions) owned by each chapter and executed by one sequencer running on game time. | Chapters stay declarative; pausing pauses the story; saves can restore by flags/milestones. |
+| 008 | 2026-12-20 | Narrative canon: the wind (the builders' planet-wide "Loom") is the presence; the cloth is only a strip of the explorer's own drogue chute — the one thing the wind found to make itself visible. Empty banner hooks on every ancient structure are the recurring clue; the cloth finally replaces the missing banner to wake the vessel. | Gives a coherent answer to every central question in the brief and an earned final revelation. |
+| 009 | 2026-12-20 | The journey runs toward −Z in every chapter; default camera orbit yaw 40° so travel reads up-and-right on screen. | Consistent screen direction across chapters, like a continuous film. |
+| 010 | 2026-12-20 | Dev-only QA hooks (`window.__lastWind`): deterministic `simulate()` and an autopilot that follows the cloth and touches what glows. | "A screenshot is not proof" — the full route can be play-tested automatically end to end. |
+| 011 | 2026-12-20 | Scope of this production pass: Phases 1–4 (first playable, polished Chapter 1) plus full design for chapters 2–7. Remaining chapters are built in the next pass on the same pipeline. | The brief requires the first chapter to work before the world is expanded. |
