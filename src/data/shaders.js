@@ -3,6 +3,8 @@
  * Media lives in public/projects/<slug>/ as <scene>-<format>-<version>-<width>.webp; the true widths
  * are listed here because the pixel art is only ever scaled by whole numbers.
  */
+import { shaderLabels } from './shaderLabels.js';
+
 const WIDTHS = { wide: [800, 1600, 2400], crop: [800, 1600] };
 // Pixel art: 426x240, 240x240 and 240x300 art pixels, times 2, 4 and 6
 const PIXEL_WIDTHS = { wide: [852, 1704, 2556], crop: [720, 1440] };
@@ -16,6 +18,7 @@ function shader({ slug, title, summary, description, engine, main, second, film,
   const w = pixel ? PIXEL_WIDTHS : WIDTHS;
   const pair = (scene) => ({
     name: scene.name,
+    ...shaderLabels[scene.id],
     final: image(slug, w.wide, `${scene.id}-wide-final`, scene.alt),
     grey: image(slug, w.wide, `${scene.id}-wide-workbench`, `The same view as a plain grey 3D model: ${scene.model}`),
   });
