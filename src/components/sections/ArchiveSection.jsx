@@ -1,7 +1,7 @@
 /**
  * ArchiveSection.jsx — the full archive as one scroll (used on Home and /work).
  *
- * Projects sit in groups (AI work, AR, Motion design, Web design, Scroll story, Shaders, 3D). On desktop a sticky index
+ * Projects sit in groups (AI work, AR, Motion design, Web design, Scroll story, Shaders, Games, 3D). On desktop a sticky index
  * in the left column follows the scroll: the item in view lights up, tapping an entry
  * scrolls to it.
  */
@@ -12,12 +12,13 @@ import ProjectCard from '../project/ProjectCard';
 export const pad = (n) => String(n).padStart(2, '0');
 
 const GROUPS = [
-  { id: 'ai-work', name: 'AI work', test: (p) => !['3D', 'Motion', 'Web', 'Story', 'Shader'].includes(p.group) && !/\bAR\b/.test(p.category) },
+  { id: 'ai-work', name: 'AI work', test: (p) => !['3D', 'Motion', 'Web', 'Story', 'Shader', 'Games'].includes(p.group) && !/\bAR\b/.test(p.category) },
   { id: 'ar', name: 'AR', test: (p) => /\bAR\b/.test(p.category) },
   { id: 'motion', name: 'Motion design', test: (p) => p.group === 'Motion' },
   { id: 'web', name: 'Web design', test: (p) => p.group === 'Web' },
   { id: 'story', name: 'Scroll story', test: (p) => p.group === 'Story' },
   { id: 'shaders', name: 'Shaders', test: (p) => p.group === 'Shader' },
+  { id: 'games', name: 'Games', test: (p) => p.group === 'Games' },
   { id: '3d', name: '3D', test: (p) => p.group === '3D' },
 ];
 

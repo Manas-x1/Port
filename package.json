@@ -8,6 +8,7 @@
     "bake:poster": "node scripts/bake-earthrise-poster.mjs",
     "build:room": "node scripts/build-room.mjs",
     "build:24th-hour": "node scripts/build-24th-hour.mjs",
+    "build:last-wind": "node scripts/build-last-wind.mjs",
     "share-images": "node scripts/make-share-images.mjs",
     "prebuild": "npm run bake:poster",
     "build": "vite build",
