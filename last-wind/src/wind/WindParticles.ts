@@ -36,6 +36,7 @@ uniform vec2 uWindDir;
 uniform float uWindStrength;
 uniform float uGust;
 uniform vec3 uCenter;
+uniform vec2 uWorldShift;
 uniform vec3 uVolume;
 uniform vec3 uOffset;
 uniform vec3 uGround;      // slope x, slope z, height at the centre
@@ -60,7 +61,7 @@ void main() {
 	float pace = mix( 0.75 + 0.5 * rnd, uStreakSpeed * ( 0.8 + 0.5 * rnd ), streak );
 	pace = floor( pace * 64.0 + 0.5 ) / 64.0;
 	vec3 p = aSeed.xyz * uVolume + uOffset * pace;
-	p.xz = mod( p.xz - uCenter.xz + 0.5 * uVolume.xz, uVolume.xz ) - 0.5 * uVolume.xz;
+	p.xz = mod( p.xz + uWorldShift - uCenter.xz + 0.5 * uVolume.xz, uVolume.xz ) - 0.5 * uVolume.xz;
 
 	// how much air is moving here and now
 	float air = uWindStrength;
@@ -194,6 +195,7 @@ export class WindParticles implements Updatable, Disposable {
         uWindDir: { value: new THREE.Vector2(0, -1) },
         uWindStrength: { value: 0 },
         uGust: { value: 0 },
+        uWorldShift: { value: new THREE.Vector2() },
         uCenter: { value: this.center },
         uVolume: { value: DUST_TUNING.volume.clone() },
         uOffset: { value: this.offset },
@@ -230,6 +232,7 @@ export class WindParticles implements Updatable, Disposable {
       uniforms.uWindDir = wind.uniforms.uWindDir;
       uniforms.uWindStrength = wind.uniforms.uWindStrength;
       uniforms.uGust = wind.uniforms.uGust;
+      uniforms.uWorldShift = wind.uniforms.uWorldShift;
       this.points.material.uniformsNeedUpdate = true;
       this.center.copy(ctx.player.position);
       this.groundTimer = 0;

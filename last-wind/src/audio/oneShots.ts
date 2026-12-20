@@ -22,6 +22,7 @@ import {
   swellEnv,
 } from './graph';
 import type { TickKind } from './presets';
+import { sandStepBuffer } from './sandStep';
 
 interface Shot {
   readonly g: AudioGraph;
@@ -786,7 +787,7 @@ const clampPan = (pan: number): number => (pan < -1 ? -1 : pan > 1 ? 1 : pan);
 // --------------------------------------------------------------- footsteps
 
 /** Per-surface trim so every surface sits at the same perceived level. */
-const FOOT_LEVEL: Record<SurfaceType, number> = { sand: 1.9, stone: 2.6, metal: 1.7, grass: 1.4 };
+const FOOT_LEVEL: Record<SurfaceType, number> = { sand: 1.75, stone: 2.6, metal: 1.7, grass: 1.4 };
 
 export function playFootstep(g: AudioGraph, surface: SurfaceType, intensity: number, pan: number): void {
   const t = g.ac.currentTime + 0.005;
@@ -797,22 +798,12 @@ export function playFootstep(g: AudioGraph, surface: SurfaceType, intensity: num
 
   switch (surface) {
     case 'sand': {
-      // Soft granular crunch: the heel sinks, then the grains give way.
-      const n = noise(shot, 'pink', t, t + 0.26, [
-        filter(g, 'lowpass', 1900 * pitch, 0.6),
-        filter(g, 'bandpass', 640 * pitch, 0.8),
-      ]);
-      const a = n.gain;
-      a.setValueAtTime(0.0001, t);
-      a.exponentialRampToValueAtTime(0.5, t + 0.012);
-      a.exponentialRampToValueAtTime(0.16, t + 0.05);
-      a.exponentialRampToValueAtTime(0.3, t + 0.072 + rand(0, 0.02));
-      a.exponentialRampToValueAtTime(0.0001, t + 0.22);
-      const grit = noise(shot, 'white', t + 0.02, t + 0.2, [filter(g, 'highpass', 3600, 0.7)]);
-      pluckEnv(grit.gain, t + 0.02, 0.035, 0.02, 0.12);
-      const thud = tone(shot, 'sine', 70 * pitch, t, t + 0.14);
-      glide(thud.osc.frequency, t, 'exp', 44, t + 0.09);
-      pluckEnv(thud.amp.gain, t, 0.14, 0.006, 0.1);
+      const source = g.ac.createBufferSource();
+      source.buffer = sandStepBuffer(g.ac, drive > 0.8);
+      source.playbackRate.value = rand(0.94, 1.06);
+      source.connect(shot.out);
+      source.start(t);
+      shot.sources.push(source);
       break;
     }
     case 'stone': {

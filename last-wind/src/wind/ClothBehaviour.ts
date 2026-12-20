@@ -209,6 +209,10 @@ export class ClothBehaviour {
   // held (carried in the explorer's hands / tied to a hook)
   private holdAnchor: HoldAnchor | null = null;
   private holdAttached = false;
+  /** Held as a shawl round the resting explorer (ClothGuide shapes the fabric) instead of by a knot. */
+  shroud = false;
+  /** While shrouding: the leading edge is still led round the explorer (the spiral) rather than let go. */
+  shroudLed = false;
   private holdBlend = 0;
   private holdFromDone = false;
   private readonly holdPoint = new THREE.Vector3();
@@ -362,6 +366,19 @@ export class ClothBehaviour {
     } else {
       this.setBase(this.holdState());
     }
+  }
+
+  /** The cloth has reached its anchor. */
+  get attached(): boolean {
+    return this.phase === 'held' && this.holdAttached;
+  }
+
+  /** Snagged on something that only the story can free it from. */
+  get captive(): boolean {
+    const beat = this.currentBeat;
+    return (
+      this.phase === 'beat' && beat?.kind === 'caught' && !!beat.requiresFlag && !this.ctx.story.getFlag(beat.requiresFlag)
+    );
   }
 
   /** True while an anchor holds the cloth (or it is on its way to one). */
@@ -1082,6 +1099,13 @@ export class ClothBehaviour {
     }
     this.holdLast.copy(point);
     this.holdBlend += dt;
+    if (this.shroud && !this.shroudLed) {
+      this.sim.unpinAll();
+      this.mod.gravity = 1;
+      this.mod.wind = 0.55;
+      this.mod.flutter = 0.8;
+      return;
+    }
     const k = easeOutCubic(clamp01(this.holdBlend / 0.35));
     const grip = this.v2.copy(this.pinFrom).lerp(point, k);
     this.sim.pin(0, PIN_HEAD, grip, true);
@@ -1487,7 +1511,7 @@ export class ClothBehaviour {
     const power = this.pair(CLOTH_TUNING.releaseGust[style]);
     const heading = next ? Math.atan2(next.position.x - this.cp.x, next.position.z - this.cp.z) : undefined;
     this.ctx.wind.triggerGust(power, style === 'rush' ? 3.4 : 2.2, heading);
-    this.releaseDelay = style === 'rush' ? 1.15 : beat.kind === 'caught' ? 0.9 : 0.7;
+    this.releaseDelay = style === 'rush' ? 0.7 : beat.kind === 'caught' ? 0.45 : 0.35;
     this.phase = 'releasing';
     this.phaseTime = 0;
   }

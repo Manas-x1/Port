@@ -91,6 +91,8 @@ export interface WindUniforms {
   uWindStrength: { value: number };
   /** Current gust envelope 0..1. */
   uGust: { value: number };
+  /** Sum of every seamless shift of the explorer (x, z). World-space noise subtracts it, so its pattern moves along. */
+  uWorldShift: { value: THREE.Vector2 };
 }
 
 export interface IWindSystem extends Updatable {
@@ -163,6 +165,9 @@ export interface IInput {
   readonly anyPressed: boolean;
   /** Edge-triggered; true for exactly one frame. */
   readonly interactPressed: boolean;
+  /** Space / pad X: edge for one frame, and the held state (leaping and gliding on gathered wind). */
+  readonly jumpPressed: boolean;
+  readonly jumpHeld: boolean;
   readonly pausePressed: boolean;
   /** When false, move is zero and sprint/interact are false (pause still reported). */
   enabled: boolean;
@@ -191,11 +196,24 @@ export interface IPlayer extends Updatable {
   /** Horizontal speed in m/s. */
   readonly speed: number;
   readonly state: PlayerState;
+  /** True while the explorer is sitting down to rest (idle for a while); false again as soon as they start to rise. */
+  readonly resting: boolean;
   /** When false the player ignores movement input (story moments). */
   controlEnabled: boolean;
   /** 0..1 — drives body language from uncertain (0) to confident (1). */
   confidence: number;
+  /** Chapters with ledges set this: the explorer then falls off edges and cannot walk up them. */
+  ledges: boolean;
+  /** Fastest fall in m/s while airborne (a small number is a glide). */
+  fallLimit: number;
+  readonly airborne: boolean;
+  /** Throws the explorer upward at `up` m/s (works in the air too). */
+  leap(up: number): void;
+  /** 0..1: how hard the weather is. Above 0.5 the explorer keeps a raised arm over the visor. Set by the chapter. */
+  stormExposure: number;
   teleport(position: THREE.Vector3, heading: number): void;
+  /** Moves the explorer by `delta` with stride, fabric, dust and footprints intact, so nothing is seen to change. */
+  shift(delta: THREE.Vector3): void;
   /** Head/upper-body look target; null to release. */
   lookAt(target: THREE.Vector3 | null): void;
   /** Plays a one-shot action; resolves when finished. 'wake' starts from the lying pose. */
@@ -283,6 +301,14 @@ export interface ICloth extends Updatable {
   temperament: number;
   setRoute(route: ClothRoute, startIndex?: number): void;
   react(kind: ClothReaction, target?: THREE.Vector3): void;
+  /** The explorer wears the cloth as a robe: it flies to them, wraps round them and goes where they go. */
+  worn: boolean;
+  /** While worn: the hem is caught on this point and the cape is stretched tight to it. */
+  snag: THREE.Vector3 | null;
+  /** 0 whole, 1 ripped across the middle (the lower half is gone). */
+  torn: number;
+  /** 0..1 gathered wind; the cloth glows and billows with it. */
+  charge: number;
   /** Hard placement (chapter load / restore only — never during play). */
   placeAt(position: THREE.Vector3): void;
   /**
@@ -318,6 +344,8 @@ export interface CameraShot {
   blendOut?: number;
   /** 0..1 — how much the player stays in frame (focus = mix(target, player)). Default 0. */
   keepPlayer?: number;
+  /** A close-up: the camera may come down to shoulder height instead of keeping its usual clearance. */
+  close?: boolean;
 }
 
 export interface CameraInterest {
@@ -343,6 +371,8 @@ export interface ICameraRig extends Updatable {
   clearInterests(): void;
   /** Jump straight to the follow target (chapter load). */
   snap(): void;
+  /** Moves the whole camera rig by `delta` without a cut (the partner of IPlayer.shift). */
+  shift(delta: THREE.Vector3): void;
   resize(width: number, height: number): void;
 }
 
@@ -447,6 +477,9 @@ export interface TriggerZone {
   radius: number;
 }
 
+/** What a full-screen fade is made of. */
+export type FadeTone = 'dark' | 'light';
+
 export type CardStyle = 'chapter' | 'line' | 'title';
 
 export type StoryTrigger =
@@ -480,7 +513,7 @@ export type StoryAction =
   | { type: 'player-action'; action: PlayerAction; wait?: boolean }
   | { type: 'player-confidence'; value: number }
   | { type: 'call'; fn: (ctx: GameContext) => void | Promise<void> }
-  | { type: 'complete-chapter'; next?: ChapterId };
+  | { type: 'complete-chapter'; next?: ChapterId; through?: FadeTone };
 
 /** A scripted consequence. Actions run in order; awaited actions block the ones after them. */
 export interface StoryBeat {
@@ -541,7 +574,8 @@ export interface IUI {
   hideMainMenu(): void;
   setPaused(paused: boolean): void;
   /** Full-screen fade overlay. opacity 1 = black. */
-  fadeTo(opacity: number, seconds: number): Promise<void>;
+  /** `tone` is what the screen fades to (default dark); a fade back to 0 keeps the tone it was given. */
+  fadeTo(opacity: number, seconds: number, tone?: FadeTone): Promise<void>;
   /** Quiet typographic card (chapter title / a single line). */
   showCard(title?: string, subtitle?: string, duration?: number, style?: CardStyle): void;
   showCredits(): void;
@@ -588,7 +622,7 @@ export interface GameEvents {
   'story:milestone': { id: string };
   'story:card': { title?: string; subtitle?: string; duration?: number; style?: CardStyle };
   'chapter:loaded': { id: ChapterId };
-  'chapter:complete': { id: ChapterId; next?: ChapterId };
+  'chapter:complete': { id: ChapterId; next?: ChapterId; through?: FadeTone };
   'wind:gust': { power: number; duration: number; heading: number };
   'zone:enter': { id: string };
   'zone:exit': { id: string };

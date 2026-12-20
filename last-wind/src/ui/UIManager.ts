@@ -25,8 +25,7 @@ import type {
   QualityLevel,
   Settings,
   SoundId,
-  UICallbacks,
-} from '../core/types';
+  UICallbacks, FadeTone } from '../core/types';
 import { clamp01, el, listen } from './dom';
 
 type ScreenId = 'main' | 'pause' | 'settings' | 'credits';
@@ -201,9 +200,10 @@ export class UIManager implements IUI {
     }
   }
 
-  fadeTo(opacity: number, seconds: number): Promise<void> {
+  fadeTo(opacity: number, seconds: number, tone: FadeTone = 'dark'): Promise<void> {
     const target = clamp01(Number.isFinite(opacity) ? opacity : 0);
     const node = this.fadeEl;
+    if (target > 0) node.classList.toggle('lw-fade--light', tone === 'light');
 
     // A newer fade supersedes the old one; whoever awaited the old one is released.
     if (this.fadeTimer !== null) clearTimeout(this.fadeTimer);
@@ -481,7 +481,7 @@ export class UIManager implements IUI {
       el('div', { class: 'lw-credits' }, [
         el('p', { text: 'A journey in seven chapters' }),
         el('p', { text: 'Built with Three.js' }),
-        el('p', { text: 'Design, code, art and sound generated procedurally' }),
+        el('p', { text: 'Design, code, art and music generated procedurally' }),
         el('p', { class: 'lw-credits__line', text: TAGLINE }),
       ]),
       list,

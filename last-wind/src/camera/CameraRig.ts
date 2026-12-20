@@ -290,6 +290,16 @@ export class CameraRig implements ICameraRig {
     this.step(0);
   }
 
+  shift(delta: THREE.Vector3): void {
+    this.focusX.value += delta.x;
+    this.focusY.value += delta.y;
+    this.focusZ.value += delta.z;
+    this.lastTarget.add(delta);
+    for (const pose of [this.explore, this.shotPose, this.snapshot, this.live]) pose.focus.add(delta);
+    this.camera.position.add(delta);
+    this.camera.updateMatrixWorld(true);
+  }
+
   resize(width: number, height: number): void {
     this.aspect = Math.max(0.1, width / Math.max(1, height));
     this.camera.aspect = this.aspect;
@@ -566,7 +576,7 @@ export class CameraRig implements ICameraRig {
     const override = shot.framing;
     pose.yaw = override?.yaw ?? this.framing.yaw;
     pose.pitch = clamp(override?.pitch ?? this.framing.pitch, 0.03, 1.5);
-    pose.distance = clamp(override?.distance ?? this.framing.distance, 4, 400);
+    pose.distance = clamp(override?.distance ?? this.framing.distance, shot.close ? 1.4 : 4, 400);
     pose.fov = clamp(override?.fov ?? this.framing.fov, 8, 70);
 
     const from = this.shotPhase === PHASE_IN && this.shotFromSnapshot ? this.snapshot : this.explore;
@@ -620,7 +630,8 @@ export class CameraRig implements ICameraRig {
         const sx = pose.focus.x + _offset.x * k;
         const sz = pose.focus.z + _offset.z * k;
         const lineY = pose.focus.y + _offset.y * k;
-        const margin = i === 3 ? GROUND_CLEARANCE : SIGHT_CLEARANCE;
+        const close = this.shot?.close === true;
+        const margin = close ? 0.3 : i === 3 ? GROUND_CLEARANCE : SIGHT_CLEARANCE;
         const deficit = terrain.heightAt(sx, sz) + margin - lineY;
         if (deficit > 0) needed = Math.max(needed, deficit / k);
       }
@@ -628,11 +639,11 @@ export class CameraRig implements ICameraRig {
         if (this.snapPending) this.lift = needed;
       } else {
         // rise quickly, settle slowly
-        this.lift = damp(this.lift, needed, needed > this.lift ? 7 : 1.2, dt);
+        this.lift = damp(this.lift, needed, needed > this.lift ? 7 : this.shot?.close ? 4 : 1.2, dt);
       }
       _position.y += this.lift;
       // hard floor, whatever the smoothing is doing
-      const floor = terrain.heightAt(_position.x, _position.z) + SIGHT_CLEARANCE;
+      const floor = terrain.heightAt(_position.x, _position.z) + (this.shot?.close ? 0.3 : SIGHT_CLEARANCE);
       if (_position.y < floor) _position.y = floor;
     }
 

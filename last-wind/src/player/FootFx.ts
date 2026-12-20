@@ -129,6 +129,25 @@ export class FootFx {
   }
 
   /** Wipe everything (chapter change / teleport far away). */
+  /** Carries prints and puffs along by `delta`, each print keeping its own height above the ground. */
+  shift(delta: THREE.Vector3, terrain: ITerrain): void {
+    const m = this.prints.instanceMatrix.array as Float32Array;
+    for (let i = 0; i < PRINT_COUNT; i++) {
+      if (this.printAge[i] < 0) continue;
+      const o = i * 16 + 12;
+      const before = terrain.heightAt(m[o], m[o + 2]);
+      m[o] += delta.x;
+      m[o + 2] += delta.z;
+      m[o + 1] += terrain.heightAt(m[o], m[o + 2]) - before;
+    }
+    this.prints.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < PUFF_COUNT; i++) {
+      this.puffPos[i * 3] += delta.x;
+      this.puffPos[i * 3 + 1] += delta.y;
+      this.puffPos[i * 3 + 2] += delta.z;
+    }
+  }
+
   clear(): void {
     for (let i = 0; i < PRINT_COUNT; i++) {
       this.printAge[i] = -1;

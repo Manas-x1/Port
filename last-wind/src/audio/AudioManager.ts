@@ -9,6 +9,7 @@
  *   music evolving while Game is not ticking us (main menu, pause).
  * - Sub-voices: WindBed, AmbienceBed, ClothVoice, MusicEngine, oneShots.
  */
+import { sandStepBuffer } from './sandStep';
 import * as THREE from 'three';
 import type {
   ChapterId,
@@ -273,6 +274,7 @@ export class AudioManager implements IAudio, Disposable {
     // Volumes start exactly where the settings say (the master then fades up from silence).
     const sfx = volumeCurve(this.settings.sfxVolume);
     const music = volumeCurve(this.settings.musicVolume);
+    sandStepBuffer(g.ac, false); // render the footstep pool now, not on the first step
     g.sfx.gain.value = sfx;
     g.sfxVerb.gain.value = sfx;
     g.ui.gain.value = sfx;

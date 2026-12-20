@@ -21,16 +21,22 @@ import type {
   GameContext,
   Interactable,
   Prop,
+  StoryAction,
   StoryBeat,
   SurfaceType,
   TriggerZone,
   WindProfile,
   WindZone,
 } from '../core/types';
-import { QUALITY } from '../core/defaults';
-import { TAU, clamp, clamp01, createNoise2D, createRng, easeOutCubic, fbm, randRange, smoothstep } from '../core/math';
+import { DEFAULT_FRAMING, QUALITY } from '../core/defaults';
+import { TAU, clamp, clamp01, dampAngle, createNoise2D, createRng, easeOutCubic, fbm, randRange, smoothstep } from '../core/math';
 import { PALETTE } from '../core/palette';
 import { chapterCard } from '../narrative/cards';
+import { applySandVeil } from '../world/SandVeil';
+import { createPebblePath } from '../world/PebblePath';
+import { StormRing } from '../world/StormRing';
+import { createLightWall } from '../world/props/LightWall';
+import { createCrashAltar } from '../world/props/CrashAltar';
 import { createSupplyCrate, createTetherSpar, createTornFabric } from '../world/CrashSiteDressing';
 import {
   Formations,
@@ -75,6 +81,62 @@ const SEED = 0x1a57;
 // ------------------------------------------------------------------ layout
 
 const BOUNDS = { minX: -110, maxX: 110, minZ: -260, maxZ: 60 };
+/** The walkable area is wider than the composed one: out in the storm the desert loops (see update). */
+const PLAY_BOUNDS = { minX: -150, maxX: 150, minZ: -260, maxZ: 60 };
+/** Centre line of the pebble path, south to north. */
+const PATH: readonly (readonly [number, number])[] = [[2.2, -3.2], [0.9, -6.2], [-1.4, -9.2], [-1.2, -13], [-2.6, -18], [-5.2, -24], [-6.6, -28.5]];
+/**
+ * The desert loops: out in the deep storm the explorer is moved, with everything in view, to the far side.
+ * `deep` is where the ground has become nothing but blowing sand; the move waits (until `force`) for a
+ * spot where no rock or wreckage is near either end. Distances from the eye (before the altar) or |x| (after).
+ */
+const LOOP = { ring: { deep: [32, 44], from: 46, force: 57 }, sides: { deep: [98, 118], from: 121, force: 140 }, clear: 13 } as const;
+/** The altar, just beyond the wreck and within sight of the mast, with a pebble path running past it. */
+const ALTAR = { x: -3.5, z: -11.5, yaw: 0.72 };
+/** The calm eye of the storm around the wreck; outside it the sand hides everything until the altar is solved. */
+const EYE = { x: -2, z: 0, radius: 14.5 };
+/** The storm after the altar, as it follows the explorer: strength of the sand wall and of the haze (0..1). */
+const TRAVEL_STORM = { wall: 0.5, haze: 0.4 };
+/** The rock field that stopped the ship: x, z, radius, height. An unbroken barrier on the north-west. */
+const BARRIER: readonly (readonly [number, number, number, number])[] = [
+  [-14.9, 7.4, 2.0, 4.6], [-14.4, 4.0, 2.1, 6.0], [-14.1, 0.6, 2.0, 4.4], [-13.8, -2.5, 2.2, 6.8],
+  [-12.4, -5.5, 2.0, 5.0], [-10.8, -8.3, 2.2, 6.4], [-8.9, -11.0, 2.0, 4.8], [-7.8, -14.0, 2.1, 5.8],
+];
+const ALTAR_STEPS = 6;
+
+/** Everything the explorer says in this chapter. */
+const SAY = {
+  wake: 'In one piece. The ship is not.',
+  mast: 'The drogue chute. Torn clean off.',
+  crate: 'Supply crate. Mostly sand now.',
+  hull: 'So something down here was already awake.',
+  recorder: 'Flight recorder. Still blinking. Nobody is listening.',
+  mark: 'That spiral again.',
+  altarNear: 'An altar. And a path, going under the sand.',
+  altarRead: 'A drawing. A figure... following a strip of cloth.',
+  altarSolved: 'It points at the mast. At the cloth.',
+  follow: 'All right. I will follow.',
+  light: 'It went straight through. Into the light.',
+  storm: 'Cannot see a thing out here. Better turn back.',
+  rocks: 'So this is what stopped the ship. No way through.',
+  nose: 'The cockpit took the worst of it.',
+  mastBase: 'Antenna is bent double. No signal.',
+  engine: 'Engine is cold. Choked with sand.',
+  panel: 'A piece of hull plating.',
+  strut: 'Landing strut. Snapped at the joint.',
+  vent: 'This came off the cabin wall.',
+  shard: 'Wreckage, all the way back.',
+} as const;
+
+/** The ship's last recorded message, played when the explorer touches the wreck. */
+const SHIP_LOG = [
+  'Warning. Unknown field around the planet.',
+  'Approach not possible. Turn back.',
+  'Field source is on the surface. It is not natural.',
+] as const;
+const shipLog = (text: string, duration = 4): StoryAction => ({ type: 'card', title: 'Ship log', subtitle: text, style: 'line', duration });
+
+const line = (text: string, duration = 4.5): StoryAction => ({ type: 'card', subtitle: text, style: 'line', duration });
 
 const WRECK = { x: 0, z: 0 };
 const TRENCH_FROM: readonly [number, number] = [6, 55];
@@ -145,7 +207,7 @@ const ATMOSPHERE: AtmosphereProfile = {
     GATE_DIR.z * Math.cos(SUN_ELEVATION),
   ).normalize(),
   hemiSky: 0xb6c6d6, // cool fill: shadows read blue-lilac against the warm sand
-  hemiGround: 0xcbb898,
+  hemiGround: 0xcda886,
   hemiIntensity: 1.45,
   exposure: 1.16,
   sunDisc: 0.6,
@@ -154,7 +216,7 @@ const ATMOSPHERE: AtmosphereProfile = {
   tint: 0xf8f9fb,
   vignette: 0.28,
   bloom: 0.26,
-  dustColor: 0xe6dcc8,
+  dustColor: 0xeacdac,
   dustAmount: 0.28,
 };
 
@@ -193,7 +255,7 @@ function brokenGround(x: number, z: number): number {
   return Math.max(north, sides, south);
 }
 
-function buildTerrain(): Terrain {
+function buildTerrain(sandMaterial: THREE.MeshStandardMaterial): Terrain {
   const fieldNoise = createNoise2D(SEED + 11);
   const breakNoise = createNoise2D(SEED + 23);
   // Two systems of long wind bands, both running with the prevailing wind.
@@ -342,11 +404,21 @@ function buildTerrain(): Terrain {
       // The Wind Gate stands on a slight rise.
       { type: 'flatten', x: GATE.x, z: GATE.z, radius: 9, falloff: 12, strength: 0.9 },
       { type: 'raise', x: GATE.x, z: GATE.z, radius: 6, falloff: 22, amount: 1.4 },
+      // Far east and west the dunes die away into level sand, the same on both sides: that is where the desert loops.
+      {
+        type: 'custom',
+        apply: (x, z, h) => {
+          const ax = Math.abs(x);
+          const level = smoothstep(84, 112, ax) * (1 - smoothstep(162, 225, ax)) * smoothstep(-340, -285, z);
+          return h + (0.35 * Math.sin(z * 0.06) - h) * level;
+        },
+      },
     ],
     paint,
     surface,
     facetJitter: 0.012,
     facetSoftness: 0.82,
+    material: sandMaterial,
   });
 }
 
@@ -399,12 +471,12 @@ const ROCKS: RockPlacement[] = [
   // One stone behind the spawn, so the south is not a void.
   { variant: BOULDER_A, x: -26, z: 37, scale: 1.1, yaw: 5.0 },
   // Beyond the bounds: larger, lonelier.
-  { variant: SPIRE, x: -142, z: -42, scale: 4.2, yaw: 0.6 },
-  { variant: BOULDER_A, x: 136, z: -96, scale: 4.0, yaw: 2.1 },
-  { variant: SPIRE, x: -130, z: -178, scale: 5.0, yaw: 3.9 },
-  { variant: BOULDER_B, x: 131, z: -207, scale: 5.0, yaw: 1.2 },
-  { variant: BOULDER_A, x: 142, z: 22, scale: 3.5, yaw: 4.4 },
-  { variant: SLAB, x: -136, z: 46, scale: 4.0, yaw: 0.1 },
+  { variant: SPIRE, x: -176, z: -42, scale: 4.2, yaw: 0.6 },
+  { variant: BOULDER_A, x: 172, z: -96, scale: 4.0, yaw: 2.1 },
+  { variant: SPIRE, x: -174, z: -178, scale: 5.0, yaw: 3.9 },
+  { variant: BOULDER_B, x: 173, z: -207, scale: 5.0, yaw: 1.2 },
+  { variant: BOULDER_A, x: 172, z: 22, scale: 3.5, yaw: 4.4 },
+  { variant: SLAB, x: -172, z: 46, scale: 4.0, yaw: 0.1 },
   { variant: SPIRE, x: 62, z: -291, scale: 6.0, yaw: 2.9 },
   { variant: BOULDER_A, x: -80, z: -289, scale: 6.0, yaw: 5.6 },
   { variant: BOULDER_B, x: 4, z: 96, scale: 3.0, yaw: 1.7 },
@@ -488,7 +560,12 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
   };
 
   // ---------------------------------------------------------------- ground
-  const terrain = buildTerrain();
+  // Fine, slightly glossy sand: the low sun slides along the dunes.
+  const sandMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.63, metalness: 0 });
+  const sandVeil = { value: 0 };
+  applySandVeil(sandMaterial, sandVeil, ctx.wind.uniforms, C.sand, C.sandShadow);
+  disposables.push({ dispose: () => sandMaterial.dispose() });
+  const terrain = buildTerrain(sandMaterial);
   group.add(terrain.group);
   disposables.push(terrain);
   const groundAt = (x: number, z: number, lift = 0): THREE.Vector3 => new THREE.Vector3(x, terrain.heightAt(x, z) + lift, z);
@@ -726,24 +803,27 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
 
   const route: ClothRoute = {
     beats: [
-      { id: 'snag-mast', kind: 'caught', position: mast.anchor('tip'), releaseRadius: 5, hold: 2, requiresFlag: 'awake' },
+      // Held on the mast until the altar is understood; then it lets go wherever the explorer stands and flies past them.
+      { id: 'snag-mast', kind: 'caught', position: mast.anchor('tip'), releaseRadius: 400, hold: 2, requiresFlag: 'ch1-altar-solved' },
+      { id: 'altar-pass', kind: 'wait', travel: 'rush', position: groundAt(ALTAR.x + 3, ALTAR.z - 7, 2.4), releaseRadius: 14, hold: 1.5 },
       {
         id: 'first-rest',
         kind: 'rest',
         travel: 'drift',
         position: restRock.anchor('top').add(new THREE.Vector3(0, 0.1, 0)),
-        releaseRadius: 5,
-        hold: 2,
+        releaseRadius: 13,
+        hold: 0.6,
       },
       {
         id: 'debris-wait',
         kind: 'wait',
         travel: 'lead',
         position: wing.anchor('perch').add(new THREE.Vector3(0, 0.15, 0)),
-        releaseRadius: 7,
+        releaseRadius: 14,
+        hold: 0.5,
       },
-      { id: 'thorn-snag', kind: 'caught', travel: 'lead', position: thornTree.anchor('snag'), releaseRadius: 5, hold: 2.5 },
-      { id: 'ridge-crest', kind: 'wait', travel: 'rush', position: crestPosition, releaseRadius: 9 },
+      { id: 'thorn-snag', kind: 'caught', travel: 'lead', position: thornTree.anchor('snag'), releaseRadius: 13, hold: 0.4 },
+      { id: 'ridge-crest', kind: 'wait', travel: 'rush', position: crestPosition, releaseRadius: 16, hold: 0.5 },
       {
         id: 'stones-circle',
         kind: 'circle',
@@ -752,7 +832,9 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
         circleRadius: 5,
         requiresFlag: 'stones-awake',
       },
-      { id: 'gate-reveal', kind: 'reveal', travel: 'lead', position: gateCentre.clone(), releaseRadius: 10 },
+      { id: 'gate-reveal', kind: 'reveal', travel: 'lead', position: gateCentre.clone().add(new THREE.Vector3(GATE_DIR.x * -7, 0, GATE_DIR.z * -7)), releaseRadius: 24, hold: 0.8 },
+      // Through the light and gone: the last thing it shows is the way.
+      { id: 'through-light', kind: 'hide', travel: 'rush', position: gateCentre.clone().add(new THREE.Vector3(GATE_DIR.x * 16, 0, GATE_DIR.z * 16)) },
     ],
   };
 
@@ -760,7 +842,10 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
   const zones: TriggerZone[] = [
     { id: 'ridge-crest', center: groundAt(CREST.x, CREST.z), radius: 14 },
     { id: 'stones-approach', center: groundAt(RING.x, RING.z), radius: 30 },
-    { id: 'wind-gate', center: gateThreshold.clone(), radius: 9 },
+    { id: 'wind-gate', center: gateThreshold.clone(), radius: 8 },
+    { id: 'altar-ground', center: groundAt(ALTAR.x, ALTAR.z), radius: 6.5 },
+    { id: 'rock-field', center: groundAt(-12.4, -2), radius: 4.2 },
+    { id: 'near-mast', center: groundAt(MAST.x, MAST.z), radius: 6 },
   ];
 
   const windZones: WindZone[] = [
@@ -818,6 +903,137 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
     onInteract: () => undefined,
   };
 
+  const say = (text: string, duration = 4.5): void => ctx.events.emit('story:card', { subtitle: text, style: 'line', duration });
+  const crateInteract: Interactable = {
+    id: 'supply-crate',
+    position: groundAt(crateSpot.x, crateSpot.z, 0.5),
+    radius: 2.3,
+    enabled: true,
+    once: true,
+    onInteract: () => say(SAY.crate),
+  };
+  const hullInteract: Interactable = {
+    id: 'hull-hatch',
+    position: wreck.anchor('hatch'),
+    radius: 2.6,
+    enabled: true,
+    once: true,
+    onInteract: () => undefined, // the ship's log plays from the story beat below
+  };
+
+  // Ship parts lying about the site, each with a word from the explorer.
+  const partInteracts: Interactable[] = [];
+  const addPart = (id: string, text: string, x: number, z: number, variant: number, radius = 1.7): void => {
+    if (variant >= 0) {
+      const spot = freeSpot(x, z, 0.6);
+      x = spot.x;
+      z = spot.z;
+      const mesh = new THREE.Mesh(debrisGeometries[variant % debrisGeometries.length], hullMaterial);
+      mesh.position.set(x, terrain.heightAt(x, z) - 0.04, z);
+      mesh.rotation.set(0.15, variant * 1.9, -0.12);
+      mesh.scale.setScalar(1.7);
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    partInteracts.push({ id, position: groundAt(x, z, 0.4), radius, enabled: true, once: true, onInteract: () => say(text) });
+  };
+  addPart('part-panel', SAY.panel, -4.2, -4.6, 0);
+  addPart('part-vent', SAY.vent, -7.4, 3.2, 1);
+  addPart('part-shard', SAY.shard, -0.4, 12.4, 2);
+  addPart('part-strut', SAY.strut, 3.6, 5.4, 3);
+  addPart('part-nose', SAY.nose, -7.6, 0.6, -1, 2.2);
+  addPart('part-engine', SAY.engine, 7.4, 2.6, -1, 2.2);
+  addPart('part-mast', SAY.mastBase, MAST.x, MAST.z, -1, 2);
+
+  // The old path: from the wreck past the altar, then north until the sand has swallowed it.
+  const path = createPebblePath(SEED + 320, PATH, terrain, { light: C.rock, dark: C.ancient });
+  group.add(path.mesh);
+  disposables.push(path);
+
+  // The barrier of rock.
+  BARRIER.forEach(([x, z, radius, height], i) => {
+    place(
+      createRockProp({ seed: SEED + 200 + i, kind: 'boulder', radius, height, palette: ROCK_PALETTE, bandStrength: 0.4 }),
+      `barrier${i}`, x, z, i * 1.3, { yOffset: -0.35 },
+    );
+  });
+
+  const stormRing = new StormRing({
+    x: EYE.x, z: EYE.z, ground: terrain.heightAt(EYE.x, EYE.z), inner: EYE.radius, outer: 95, color: C.sand, time: ctx.wind.uniforms.uTime, shift: ctx.wind.uniforms.uWorldShift,
+  });
+  group.add(stormRing.group);
+  disposables.push(stormRing);
+  let ringAmount = -1;
+  let stormLull = 0;
+  /** 0..1: how far the storm has thinned since the stones woke. */
+  let cleared = 0;
+
+  // The gate fills with light when the stones wake; the cloth goes through it first.
+  const lightWall = createLightWall(C.glow, ctx.wind.uniforms.uTime);
+  lightWall.object.position.copy(gate.prop.object.position);
+  lightWall.object.rotation.copy(gate.prop.object.rotation);
+  group.add(lightWall.object);
+  disposables.push(lightWall);
+  let lightAmount = 0;
+  let clothSide = 0;
+  let lightGain = 1;
+  let lightGainTo = 1;
+  // Everything that would give the loop away if it were in view when the explorer is moved.
+  const landmarks: [number, number][] = [
+    ...ROCKS.map((r): [number, number] => [r.x, r.z]),
+    ...PEBBLES.map(([x, z]): [number, number] => [x, z]),
+    ...VEGETATION.map((v): [number, number] => [v.x, v.z]),
+    ...debris.map((d): [number, number] => [d.x, d.z]),
+    ...PATH.map(([x, z]): [number, number] => [x, z]),
+    ...ctx.collision.colliders.map((c): [number, number] => [c.x, c.z]),
+  ];
+  const isBare = (x: number, z: number): boolean => landmarks.every(([lx, lz]) => Math.hypot(lx - x, lz - z) > LOOP.clear);
+  /** Both places rise and fall alike (within `tolerance` metres) across everything the explorer can see. */
+  const isAlike = (ax: number, az: number, bx: number, bz: number, tolerance: number): boolean => {
+    const step = terrain.heightAt(bx, bz) - terrain.heightAt(ax, az);
+    for (let i = 0; i < 16; i++) {
+      const reach = i < 8 ? 6 : 12;
+      const dx = Math.sin((i * TAU) / 8) * reach;
+      const dz = Math.cos((i * TAU) / 8) * reach;
+      if (Math.abs(terrain.heightAt(bx + dx, bz + dz) - terrain.heightAt(ax + dx, az + dz) - step) > tolerance) return false;
+    }
+    return true;
+  };
+  const loopDelta = new THREE.Vector3();
+  const loopTo = (x: number, z: number): void => {
+    const from = ctx.player.position;
+    loopDelta.set(x - from.x, terrain.heightAt(x, z) - terrain.heightAt(from.x, from.z), z - from.z);
+    ctx.player.shift(loopDelta);
+    ctx.camera.shift(loopDelta);
+    const shift = ctx.wind.uniforms.uWorldShift.value;
+    shift.set(shift.x + loopDelta.x, shift.y + loopDelta.z);
+  };
+
+  // The altar: one touch turns its vane toward the mast and frees the cloth.
+  const altar = createCrashAltar();
+  const altarGround = terrain.heightAt(ALTAR.x, ALTAR.z);
+  altar.object.position.set(ALTAR.x, altarGround, ALTAR.z);
+  altar.object.rotation.y = ALTAR.yaw;
+  group.add(altar.object);
+  disposables.push(altar);
+  /** Vane heading (altar-local) that points at the mast. */
+  const altarSolvedHeading = Math.atan2(MAST.x - ALTAR.x, MAST.z - ALTAR.z) - ALTAR.yaw;
+  const altarState = { step: 3, vane: 0, glow: 0, highlight: 0, near: false, active: false };
+  altarState.vane = altarSolvedHeading + (altarState.step * TAU) / ALTAR_STEPS;
+  altar.setVaneHeading(altarState.vane);
+  altar.setRise(1);
+  addColliders([{ id: 'ch1:altar', kind: 'circle', x: ALTAR.x, z: ALTAR.z, radius: 1.5, top: altarGround + 2.6 }]);
+  const altarInteract: Interactable = {
+    id: 'ch1-altar',
+    position: new THREE.Vector3(ALTAR.x, altarGround + 1.3, ALTAR.z),
+    radius: 3.6,
+    enabled: false,
+    once: false,
+    setHighlight: (amount) => (altarState.highlight = amount),
+    onInteract: () => void (altarState.active = true), // the story beat below does the rest
+  };
+  const stormState = { amount: 0, spoke: false, gusted: false };
+
   // ------------------------------------------------------- live state
   const state = {
     /** The wake sequence was started (by the beat this session, or by a restore). */
@@ -856,6 +1072,17 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
     terrain.heightAt(RING.x, RING.z) + 7,
     RING.z + GATE_DIR.z * 14,
   );
+  /** A point on the line through the gate: metres past the light (negative = in front of it), metres above the sand. */
+  const lightPoint = (past: number, lift = 0): THREE.Vector3 =>
+    groundAt(gateThreshold.x + GATE_DIR.x * past, gateThreshold.z + GATE_DIR.z * past, lift);
+  const shoulderAt = new THREE.Vector3();
+  /** Just off his right shoulder; stays on this side of the light when he walks into it. */
+  const shoulder = (): THREE.Vector3 => {
+    const at = ctx.player.position;
+    const past = (at.x - gateThreshold.x) * GATE_DIR.x + (at.z - gateThreshold.z) * GATE_DIR.z;
+    const back = Math.max(0, past + 0.65);
+    return shoulderAt.set(at.x + GATE_DIR.x * (0.35 - back) - GATE_DIR.z * 0.3, at.y + 1.42, at.z + GATE_DIR.z * (0.35 - back) + GATE_DIR.x * 0.3);
+  };
   const gateShotTarget = gateCentre.clone().add(new THREE.Vector3(0, 6, 0));
 
   const storyBeats: StoryBeat[] = [
@@ -876,6 +1103,55 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
         { type: 'wind-profile', profile: WIND_BREEZE, blend: 8 },
         { type: 'gust', power: 0.25, duration: 3, heading: NORTH },
         chapterCard('crash-site'),
+        { type: 'wait', seconds: 5.5 },
+        line(SAY.wake),
+      ],
+    },
+    {
+      id: 'ch1-near-mast',
+      when: { type: 'zone', id: 'near-mast' },
+      requiresFlag: 'awake',
+      do: [line(SAY.mast)],
+    },
+    {
+      id: 'ch1-rock-field',
+      when: { type: 'zone', id: 'rock-field' },
+      requiresFlag: 'awake',
+      do: [line(SAY.rocks, 5)],
+    },
+    {
+      id: 'ch1-altar-near',
+      when: { type: 'zone', id: 'altar-ground' },
+      requiresFlag: 'awake',
+      do: [line(SAY.altarNear, 5)],
+    },
+    {
+      // One touch: the explorer reads the drawing while the vane grinds round to the mast by itself.
+      id: 'ch1-altar-touch',
+      when: { type: 'interact', id: 'ch1-altar' },
+      do: [
+        { type: 'player-control', enabled: false },
+        line(SAY.altarRead, 4.6),
+        { type: 'wait', seconds: 2.6 },
+        { type: 'sound', id: 'stone-grind' },
+        { type: 'call', fn: () => void (altarState.step = 0) },
+        { type: 'wait', seconds: 2.4 },
+        { type: 'flag', flag: 'ch1-altar-solved' },
+        { type: 'player-control', enabled: true },
+      ],
+    },
+    {
+      // The vane points at the mast: the carving lights, the wind turns, the cloth lets go and flies past.
+      id: 'ch1-altar-solved',
+      when: { type: 'flag', flag: 'ch1-altar-solved' },
+      do: [
+        { type: 'sound', id: 'reveal' },
+        line(SAY.altarSolved, 4),
+        { type: 'wait', seconds: 1.8 },
+        { type: 'gust', power: 0.6, duration: 4, heading: Math.atan2(ALTAR.x - MAST.x, ALTAR.z - MAST.z) },
+        { type: 'wait', seconds: 5 },
+        line(SAY.follow, 4),
+        { type: 'music', intensity: 0.15, blend: 6 },
       ],
     },
     {
@@ -950,11 +1226,27 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
       ],
     },
     {
+      // A little of the world: the ship met a field it could not cross.
+      id: 'ch1-ship-log',
+      when: { type: 'interact', id: 'hull-hatch' },
+      do: [
+        { type: 'sound', id: 'chime' },
+        shipLog(SHIP_LOG[0]),
+        { type: 'wait', seconds: 4.4 },
+        shipLog(SHIP_LOG[1]),
+        { type: 'wait', seconds: 4.4 },
+        shipLog(SHIP_LOG[2], 4.5),
+        { type: 'wait', seconds: 5.2 },
+        line(SAY.hull),
+      ],
+    },
+    {
       id: 'ch1-recorder',
       when: { type: 'interact', id: 'flight-recorder' },
       do: [
         { type: 'flag', flag: 'found-recorder' },
         { type: 'sound', id: 'chime' },
+        line(SAY.recorder, 5),
       ],
     },
     {
@@ -963,6 +1255,7 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
       do: [
         { type: 'flag', flag: 'found-mark' },
         { type: 'sound', id: 'chime' },
+        line(SAY.mark),
         { type: 'cloth-react', kind: 'attend' },
       ],
     },
@@ -984,9 +1277,31 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
       id: 'ch1-complete',
       when: { type: 'flag', flag: 'ch1-gate-passed' },
       do: [
+        { type: 'player-control', enabled: false },
         { type: 'milestone', id: 'ch1-complete' },
-        { type: 'gust', power: 0.8, duration: 4, heading: GATE_HEADING },
-        { type: 'complete-chapter', next: 'red-canyons' },
+        { type: 'music', intensity: 0.9, blend: 3 },
+        { type: 'atmosphere', partial: { bloom: 0.16 }, blend: 2.5 },
+        { type: 'call', fn: () => void (lightGainTo = 0.56) },
+        // He walks up to it by himself, the camera settling in at his shoulder.
+        { type: 'player-look', target: lightPoint(0, 1.6) },
+        { type: 'shot', wait: false, shot: { target: shoulder, close: true, framing: { distance: 2.15, pitch: 0.1, yaw: GATE_HEADING - Math.PI + 0.34, fov: 44 }, blendIn: 2.8, hold: 40 } },
+        { type: 'player-walk', target: lightPoint(-0.72), stopDistance: 0.1, wait: true },
+        { type: 'wait', seconds: 0.9 },
+        // His hand meets the light.
+        { type: 'player-action', action: 'raise-hand', wait: false },
+        { type: 'wait', seconds: 0.75 },
+        { type: 'sound', id: 'resonate' },
+        { type: 'call', fn: () => lightWall.ripple(1.4) },
+        { type: 'wait', seconds: 1.5 },
+        { type: 'call', fn: () => lightWall.ripple(1.4) },
+        { type: 'wait', seconds: 1.5 },
+        // He goes in; the camera waits a breath, then follows him into the white.
+        { type: 'player-walk', target: lightPoint(9), wait: false },
+        { type: 'call', fn: () => void (lightGainTo = 1.25) },
+        { type: 'wait', seconds: 1 },
+        { type: 'shot', wait: false, shot: { target: lightPoint(2.4, 1.5), close: true, framing: { distance: 2.7, pitch: 0.05, yaw: GATE_HEADING - Math.PI, fov: 46 }, blendIn: 2.4, hold: 20 } },
+        { type: 'wait', seconds: 0.25 },
+        { type: 'complete-chapter', next: 'red-canyons', through: 'light' },
       ],
     },
   ];
@@ -1009,6 +1324,123 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
       state.markFound = true;
       markStone.prop.setFound();
       markInteract.enabled = false;
+    }
+
+    // ---- the altar
+    // Saves from before the altar existed lack the flag, but their cloth has already left the mast.
+    const altarSolved = story.getFlag('ch1-altar-solved') || ctx.cloth.beatIndex > 0;
+    if (altarSolved) altarState.step = 0;
+    altarInteract.enabled = !altarSolved && !altarState.active;
+    altarState.vane = dampAngle(altarState.vane, altarSolvedHeading + (altarState.step * TAU) / ALTAR_STEPS, 1.9, dt);
+    altar.setVaneHeading(altarState.vane);
+    const glowTarget = altarSolved ? 1 : altarState.active ? 0.6 : 0.16 + 0.34 * altarState.highlight;
+    altarState.glow += (glowTarget - altarState.glow) * Math.min(1, dt * 2.5);
+    altar.setGlow(altarState.glow * (altarSolved ? 0.85 + 0.15 * Math.sin(elapsed * 1.6) : 1));
+    // The camera leans in while the puzzle is unsolved and the explorer is at the altar.
+    const player = ctx.player.position;
+    const altarNear = !altarSolved && Math.hypot(player.x - ALTAR.x, player.z - ALTAR.z) < 7.5;
+    if (altarNear !== altarState.near) {
+      altarState.near = altarNear;
+      ctx.camera.setFraming(
+        altarNear
+          ? { distance: 15, pitch: THREE.MathUtils.degToRad(34) }
+          : { distance: DEFAULT_FRAMING.distance, pitch: DEFAULT_FRAMING.pitch },
+        2.4,
+      );
+    }
+
+    // ---- the sandstorm, and the loop it hides (moved first, so everything below sees the new place)
+    if (ctx.player.controlEnabled && !ctx.camera.inShot) {
+      const v = ctx.player.velocity;
+      if (altarSolved) {
+        const side = Math.abs(player.x);
+        if (side > LOOP.sides.from && v.x * player.x > 0) {
+          const unseen = Math.hypot(ctx.cloth.position.x - player.x, ctx.cloth.position.z - player.z) > LOOP.clear;
+          const ready =
+            unseen &&
+            isBare(player.x, player.z) &&
+            isBare(-player.x, player.z) &&
+            isAlike(player.x, player.z, -player.x, player.z, 0.9);
+          if (ready || side > LOOP.sides.force) loopTo(-player.x, player.z);
+        }
+      } else {
+        const rx = player.x - EYE.x;
+        const rz = player.z - EYE.z;
+        const r = Math.hypot(rx, rz);
+        if (r > LOOP.ring.from && v.x * rx + v.z * rz > 0) {
+          const ready =
+            isBare(player.x, player.z) &&
+            isBare(EYE.x - rx, EYE.z - rz) &&
+            isAlike(player.x, player.z, EYE.x - rx, EYE.z - rz, 0.9);
+          if (ready || r > LOOP.ring.force) loopTo(EYE.x - rx, EYE.z - rz);
+        }
+      }
+    }
+    const ax = Math.abs(player.x);
+    // Until the altar is solved the storm is a wall round the wreck. After that it lasts the whole chapter:
+    // its eye travels with the explorer, and it only draws breath for the story's wide shots.
+    const ringTarget = altarSolved ? 0 : 1;
+    if (ringAmount < 0) ringAmount = ringTarget;
+    ringAmount += clamp(ringTarget - ringAmount, -dt / 7, dt / 7);
+    const eyeX = player.x - EYE.x;
+    const eyeZ = player.z - EYE.z;
+    const eyeDistance = Math.hypot(eyeX, eyeZ);
+    // Continuing a save far along the route: the storm is already travelling, not closed round the wreck.
+    if (altarSolved && eyeDistance > LOOP.ring.force + 3) ringAmount = 0;
+    const inRing = ringAmount * smoothstep(EYE.radius, EYE.radius + 8, eyeDistance);
+    // A solid wall from the eye; thinner once inside it, so the explorer stays readable.
+    const travel = 1 - ringAmount;
+    stormLull += clamp((altarSolved && ctx.camera.inShot ? 1 : 0) - stormLull, -dt / 4, dt / 2);
+    const open = 1 - stormLull;
+    if (stonesAwake) cleared = Math.min(1, cleared + dt / 6);
+    // Deep in the storm the ground is bare blowing sand and the view closes in: every place looks the same.
+    const deep = Math.max(
+      ringAmount * smoothstep(LOOP.ring.deep[0], LOOP.ring.deep[1], eyeDistance),
+      travel * smoothstep(LOOP.sides.deep[0], LOOP.sides.deep[1], ax) * open,
+    );
+    sandVeil.value = deep;
+    stormRing.setInner(EYE.radius + (7.5 - EYE.radius) * deep);
+    stormRing.setAmount(Math.max(ringAmount * (1 - 0.72 * inRing), travel * TRAVEL_STORM.wall * open * (1 - 0.82 * cleared), deep));
+    const follow = Math.max(travel, deep);
+    // Out in the sand he keeps an arm up over the visor.
+    ctx.player.stormExposure = open * (1 - cleared) * Math.max(travel, inRing);
+    const centreX = EYE.x + eyeX * follow;
+    const centreZ = EYE.z + eyeZ * follow;
+    stormRing.setCenter(centreX, terrain.heightAt(centreX, centreZ), centreZ);
+    const storm = Math.max(smoothstep(72, 108, ax) * 0.62 * open, inRing * 0.6, travel * TRAVEL_STORM.haze * open * (1 - 0.85 * cleared));
+    if (Math.abs(storm - stormState.amount) > 0.02 || (storm === 0 && stormState.amount !== 0)) {
+      stormState.amount = storm;
+      ctx.atmosphere.adjust(
+        { fogDensity: ATMOSPHERE.fogDensity + storm * 0.04, dustAmount: (stonesAwake ? 0.4 : ATMOSPHERE.dustAmount) + storm * 0.6 },
+        0.5,
+      );
+    }
+    if (storm > 0.55 && !stormState.gusted) {
+      stormState.gusted = true;
+      ctx.wind.triggerGust(0.75, 6);
+      if (!stormState.spoke) {
+        stormState.spoke = true;
+        say(SAY.storm);
+      }
+    } else if (storm < 0.2) {
+      stormState.gusted = false;
+    }
+    // ---- the light in the gate
+    if (stonesAwake && ring.prop.awake > 0.6) lightAmount = Math.min(1, lightAmount + dt / 3.5);
+    lightWall.setAmount(lightAmount);
+    lightGain += (lightGainTo - lightGain) * Math.min(1, dt * 1.6);
+    lightWall.setGain(lightGain);
+    lightWall.update(dt);
+    if (lightAmount > 0.5) {
+      const cx = ctx.cloth.position.x - gateThreshold.x;
+      const cz = ctx.cloth.position.z - gateThreshold.z;
+      const side = cx * GATE_DIR.x + cz * GATE_DIR.z;
+      if (clothSide < 0 && side >= 0 && Math.hypot(cx, cz) < 9) {
+        lightWall.ripple();
+        ctx.audio.play('reveal', { position: gateCentre, volume: 0.6 });
+        say(SAY.light);
+      }
+      clothSide = side;
     }
 
     if (state.wakeStarted && !state.pylonsDone) {
@@ -1043,6 +1475,7 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
   };
 
   const dispose = (): void => {
+    ctx.player.stormExposure = 0;
     for (const id of colliderIds) ctx.collision.remove(id);
     colliderIds.length = 0;
     for (const zone of windZones) ctx.wind.removeZone(zone.id);
@@ -1062,11 +1495,11 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
     windProfile: WIND_STILL,
     windZones,
     atmosphere: ATMOSPHERE,
-    interactables: [heartStone, recorderInteract, markInteract],
+    interactables: [heartStone, recorderInteract, markInteract, crateInteract, hullInteract, altarInteract, ...partInteracts],
     zones,
     storyBeats,
     cameraInterests,
-    bounds: BOUNDS,
+    bounds: PLAY_BOUNDS,
     update,
     dispose,
     stats: { terrainTriangles: terrain.triangleCount, terrainChunks: terrain.chunkCount },

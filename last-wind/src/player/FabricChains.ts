@@ -108,6 +108,17 @@ export class FabricChains {
   }
 
   /** Re-hang every strip from its anchor on the next update (teleport, hard pose change). */
+  shift(delta: THREE.Vector3): void {
+    for (const list of [this.pos, this.prev, this.vertices]) {
+      for (let i = 0; i < list.length; i += 3) {
+        list[i] += delta.x;
+        list[i + 1] += delta.y;
+        list[i + 2] += delta.z;
+      }
+    }
+    this.mesh.geometry.getAttribute('position').needsUpdate = true;
+  }
+
   reset(): void {
     this.needsReset = true;
   }

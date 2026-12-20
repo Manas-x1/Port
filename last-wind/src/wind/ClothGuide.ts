@@ -8,11 +8,23 @@
  *   ClothBehaviour    — route logic and personality (flies the carrier the fabric follows)
  */
 import * as THREE from 'three';
-import { clamp01 } from '../core/math';
+import { TAU, clamp01, lerp, smoothstep } from '../core/math';
 import type { ClothBeat, ClothReaction, ClothRoute, ClothState, Collider, Disposable, GameContext, ICloth, ITerrain, IWindSystem } from '../core/types';
 import { ClothBehaviour } from './ClothBehaviour';
-import { ClothSimulation, type ClothWorld } from './ClothSimulation';
+import { CLOTH_LOOK, ClothSimulation, type ClothWorld } from './ClothSimulation';
 import { ClothStateMachine } from './ClothStateMachine';
+
+/** The spiral the cloth flies round the resting explorer before it settles on their shoulders. */
+const SPIRAL = {
+  seconds: 4.2,
+  /** Radius and height of the leading edge, from arrival to settling. */
+  radius: [1.55, 0.58],
+  height: [1.55, 0.95],
+  /** Where the leading edge comes to rest (radians from straight behind); matches ClothSimulation.applyWrap. */
+  end: -2.26,
+  /** Share of the flight after which the fabric starts to close in. */
+  settleFrom: 0.62,
+} as const;
 
 export class ClothGuide implements ICloth, Disposable {
   readonly object = new THREE.Group();
@@ -34,6 +46,16 @@ export class ClothGuide implements ICloth, Disposable {
     colliders: [],
   };
   private placed = false;
+  worn = false;
+  torn = 0;
+  snag: THREE.Vector3 | null = null;
+  charge = 0;
+  private readonly wornAt = new THREE.Vector3();
+  /** Point behind the seated explorer's shoulders that the cloth flies to before it wraps round them. */
+  private readonly restAnchor = new THREE.Object3D();
+  private spiralTime = 0;
+  private spiralStart = 0;
+  private spiralTurn = 0;
 
   constructor(ctx: GameContext) {
     this.ctx = ctx;
@@ -72,6 +94,7 @@ export class ClothGuide implements ICloth, Disposable {
   }
 
   setRoute(route: ClothRoute, startIndex = 0): void {
+    this.endShroud();
     this.behaviour.setRoute(route, startIndex);
     this.syncTransform();
     this.placed = true;
@@ -83,6 +106,7 @@ export class ClothGuide implements ICloth, Disposable {
   }
 
   placeAt(position: THREE.Vector3): void {
+    this.endShroud();
     this.behaviour.placeAt(position);
     this.syncTransform();
     this.placed = true;
@@ -96,11 +120,86 @@ export class ClothGuide implements ICloth, Disposable {
       else anchor.getWorldPosition(this.sunTarget);
       this.placeAt(this.sunTarget);
     }
+    this.endShroud();
     this.behaviour.holdAt(anchor);
+  }
+
+  private endShroud(): void {
+    this.behaviour.shroud = false;
+    this.behaviour.shroudLed = false;
+    this.spiralTime = 0;
+    this.simulation.wrap.amount = 0;
+  }
+
+  /** While the explorer sits and rests, the cloth comes and wraps itself round them against the sand. */
+  private updateShelter(dt: number): void {
+    const behaviour = this.behaviour;
+    const player = this.ctx.player;
+    if (!behaviour.shroud) {
+      if (!(this.worn || player.resting) || behaviour.held || (behaviour.captive && !this.worn)) return;
+      this.moveRestAnchor();
+      behaviour.holdAt(this.restAnchor);
+      behaviour.shroud = true;
+      behaviour.shroudLed = true;
+    } else if (!player.resting && !this.worn) {
+      this.endShroud();
+      behaviour.holdAt(null);
+      return;
+    }
+    if (behaviour.attached) this.spiralTime += dt;
+    this.moveRestAnchor();
+    const t = this.spiralTime / SPIRAL.seconds;
+    const wrap = this.simulation.wrap;
+    wrap.x = player.position.x;
+    wrap.y = player.position.y;
+    wrap.z = player.position.z;
+    wrap.heading = player.heading;
+    const ease = 1 - Math.exp(-5 * dt);
+    wrap.stand += ((player.resting ? 0 : this.worn ? 1 : 0) - wrap.stand) * ease;
+    wrap.billow += ((player.airborne ? 1 : 0) - wrap.billow) * ease;
+    wrap.flow += (Math.min(1, player.speed / 6.2) - wrap.flow) * ease;
+    if (wrap.amount > 0.5 && this.wornAt.distanceToSquared(player.position) < 9) {
+      this.simulation.carry(player.position.x - this.wornAt.x, player.position.y - this.wornAt.y, player.position.z - this.wornAt.z);
+    }
+    this.wornAt.copy(player.position);
+
+    wrap.amount = smoothstep(SPIRAL.settleFrom, 1.25, t);
+    behaviour.shroudLed = t < 1;
+  }
+
+  /** Leads the cloth in from wherever it comes, then round the explorer in a closing, sinking spiral. */
+  private moveRestAnchor(): void {
+    const { position, heading } = this.ctx.player;
+    if (this.spiralTime === 0) {
+      // bearing of the cloth in the explorer's own frame, measured from straight behind
+      const dx = this.position.x - position.x;
+      const dz = this.position.z - position.z;
+      const left = dx * Math.cos(heading) - dz * Math.sin(heading);
+      const front = dx * Math.sin(heading) + dz * Math.cos(heading);
+      this.spiralStart = Math.atan2(left, -front);
+      // always the same way round (the fabric trails behind the leading edge), three quarters of a turn at least
+      const turn = (((this.spiralStart - SPIRAL.end) % TAU) + TAU) % TAU;
+      this.spiralTurn = turn < TAU * 0.75 ? turn + TAU : turn;
+    }
+    const t = clamp01(this.spiralTime / SPIRAL.seconds);
+    const eased = 1 - (1 - t) * (1 - t);
+    const angle = this.spiralStart - this.spiralTurn * eased;
+    const radius = lerp(SPIRAL.radius[0], SPIRAL.radius[1], eased);
+    const left = Math.sin(angle) * radius;
+    const front = -Math.cos(angle) * radius;
+    this.restAnchor.position.set(
+      position.x + left * Math.cos(heading) + front * Math.sin(heading),
+      position.y + lerp(SPIRAL.height[0], SPIRAL.height[1], eased) + 0.12 * Math.sin(t * 9) * (1 - t),
+      position.z - left * Math.sin(heading) + front * Math.cos(heading),
+    );
   }
 
   update(dt: number, elapsed: number): void {
     if (!this.placed || dt <= 0) return;
+    this.simulation.mesh.material.emissiveIntensity = CLOTH_LOOK.emissiveFloor + 0.12 * this.charge;
+    this.simulation.torn = this.torn;
+    this.simulation.snag = this.snag;
+    this.updateShelter(dt);
     this.behaviour.update(dt, elapsed);
     const world = this.world;
     world.wind = this.ctx.wind;

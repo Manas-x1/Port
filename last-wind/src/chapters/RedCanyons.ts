@@ -53,6 +53,7 @@ import {
 import { createStreakNoise, distToSegment, falloff, generateTerrain, type Terrain, type TerrainSample } from '../world/TerrainGenerator';
 import { Vegetation, type VegetationCluster } from '../world/Vegetation';
 import { createWindGate } from '../world/props/AncientStones';
+import { createLightWall } from '../world/props/LightWall';
 import {
   DustStreamers,
   PILLAR_PROFILES,
@@ -1169,6 +1170,15 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
   // ------------------------------------------------------------- story
   const organShotTarget = cliff.anchor('door').add(new THREE.Vector3(0, 37, -6));
 
+  const behind = new THREE.Vector3();
+  const behindPlayer = (): THREE.Vector3 => behind.copy(ctx.player.position).setY(ctx.player.position.y + 1.5);
+  const lightWall = createLightWall(PALETTE.crashSite.glow, ctx.wind.uniforms.uTime);
+  lightWall.object.position.copy(gate.prop.object.position);
+  lightWall.object.rotation.y = Math.PI;
+  group.add(lightWall.object);
+  disposables.push(lightWall);
+  let gateLight = -1;
+
   const storyBeats: StoryBeat[] = [
     {
       id: 'ch2-intro',
@@ -1177,7 +1187,27 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
         { type: 'player-confidence', value: 0.3 },
         { type: 'cloth-temperament', value: 0.15 },
         { type: 'music', intensity: 0, blend: 2 },
-        { type: 'wait', seconds: 4 },
+        { type: 'player-control', enabled: false },
+        // Out of the light: he walks from the gate with the camera at his back, still inside it.
+        {
+          type: 'call',
+          fn: (c) => {
+            c.player.teleport(groundAt(GATE.x, GATE.z - 2), SPAWN.heading);
+            c.camera.snap();
+          },
+        },
+        { type: 'shot', wait: false, shot: { target: behindPlayer, framing: { distance: 7, pitch: 0.1, yaw: 0, fov: 46 }, blendIn: 0, hold: 20 } },
+        { type: 'player-walk', target: groundAt(SPAWN.x, SPAWN.z - 10), wait: false },
+        { type: 'wait', seconds: 3.6 },
+        // Then it lifts past him and the canyon country opens.
+        { type: 'sound', id: 'reveal' },
+        { type: 'music', intensity: 0.35, blend: 4 },
+        {
+          type: 'shot',
+          wait: true,
+          shot: { target: groundAt(6, -90, 12), framing: { distance: 66, pitch: 0.2, yaw: 0.1, fov: 42 }, blendIn: 4.6, hold: 2.4, blendOut: 3.4, keepPlayer: 0.62 },
+        },
+        { type: 'player-control', enabled: true },
         { type: 'milestone', id: 'ch2-arrived' },
       ],
     },
@@ -1298,6 +1328,11 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
 
   // ------------------------------------------------------------ update
   const update = (dt: number, elapsed: number): void => {
+    // The light he came through dies away once he has walked clear of it.
+    const arrived = ctx.story.hasMilestone('ch2-arrived');
+    if (gateLight < 0) gateLight = arrived ? 0 : 1;
+    if (arrived) gateLight = Math.max(0, gateLight - dt / 6);
+    lightWall.setAmount(gateLight);
     for (let i = 0; i < animated.length; i++) animated[i].update?.(dt, elapsed);
     doorShaft.update(dt, elapsed);
     streamers.update(dt, ctx.wind.uniforms.uWindStrength.value);

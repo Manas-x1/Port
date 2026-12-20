@@ -8,11 +8,11 @@
  * live in sibling files (ExplorerRig, ExplorerAnimator, FabricChains, FootFx).
  */
 import * as THREE from 'three';
-import type { GameContext, IPlayer, PlayerAction, PlayerState, SurfaceType } from '../core/types';
+import type { GameContext, IPlayer, ITerrain, PlayerAction, PlayerState, SurfaceType } from '../core/types';
 import { PLAYER_SPEED } from '../core/defaults';
 import { angleDelta, clamp, clamp01, createRng, damp, easeInOutCubic, headingFromXZ, lerp, smoothstep } from '../core/math';
 import { ExplorerRig } from './ExplorerRig';
-import { ExplorerAnimator, INSPECT_DURATION, KNEEL_DURATION, LOOK_AROUND_DURATION, RAISE_HAND_DURATION, REACH_DURATION, STUMBLE_DURATION, WAKE_DURATION } from './ExplorerAnimator';
+import { ExplorerAnimator, INSPECT_DURATION, KNEEL_DURATION, LOOK_AROUND_DURATION, RAISE_HAND_DURATION, REACH_DURATION, SIT_DOWN, SIT_DURATION, SIT_RISE_START, STUMBLE_DURATION, WAKE_DURATION } from './ExplorerAnimator';
 import type { BodyAction } from './ExplorerAnimator';
 import { FabricChains } from './FabricChains';
 import { FootFx } from './FootFx';
@@ -57,7 +57,11 @@ const ACTION_DURATION: Record<BodyAction, number> = {
   kneel: KNEEL_DURATION,
   reach: REACH_DURATION,
   'raise-hand': RAISE_HAND_DURATION,
+  sit: SIT_DURATION,
 };
+
+/** Seconds of standing idle before the explorer sits down to rest. */
+const SIT_AFTER_IDLE = 30;
 
 /** Optional capability InteractionSystem looks for on ctx.player (not part of IPlayer). */
 export interface FacingCapable {
@@ -115,6 +119,8 @@ export class Player implements IPlayer, FacingCapable {
   private lookAroundSign = 1;
   private lookAroundResolve: (() => void) | null = null;
   private idleTime = 0;
+  /** Seconds without moving (not reset by look-arounds); drives the sit-down rest. */
+  private restTime = 0;
   private nextIdleLook = 9;
 
   // looking
@@ -126,6 +132,16 @@ export class Player implements IPlayer, FacingCapable {
   private scanYaw = 0;
 
   // wind reaction
+  stormExposure = 0;
+  ledges = false;
+  fallLimit = 60;
+  private airborneValue = false;
+  private fallSpeed = 0;
+  /** What the feet see: never far below the body at a ledge, and nothing at all in the air. */
+  private readonly footing: ITerrain = {
+    heightAt: (x, z) => (this.airborneValue ? this.position.y - 0.1 : Math.max(this.ctx.terrain.heightAt(x, z), this.position.y - 0.3)),
+    normalAt: (x, z, out) => (this.airborneValue ? out.set(0, 1, 0) : this.ctx.terrain.normalAt(x, z, out)),
+  };
   private shieldAmount = 0;
   private shieldHold = 0;
   private shieldSide = 1;
@@ -166,6 +182,19 @@ export class Player implements IPlayer, FacingCapable {
     return this.speedValue;
   }
 
+  get airborne(): boolean {
+    return this.airborneValue;
+  }
+
+  leap(up: number): void {
+    this.airborneValue = true;
+    this.fallSpeed = -up;
+  }
+
+  get resting(): boolean {
+    return this.bodyAction === 'sit' && this.actionTime >= SIT_DOWN * 0.6 && this.actionTime < SIT_RISE_START;
+  }
+
   get state(): PlayerState {
     return this.stateValue;
   }
@@ -179,6 +208,8 @@ export class Player implements IPlayer, FacingCapable {
     this.moveSpeed = 0;
     this.speedValue = 0;
     this.snapY = true;
+    this.airborneValue = false;
+    this.fallSpeed = 0;
     this.idleTime = 0;
     this.hasFaceTarget = false;
     this.endWalk();
@@ -190,6 +221,15 @@ export class Player implements IPlayer, FacingCapable {
     this.animator.snap();
     this.fabric.reset();
     if (far) this.fx.clear();
+  }
+
+  shift(delta: THREE.Vector3): void {
+    this.position.add(delta);
+    if (this.hasFaceTarget) this.faceTarget.add(delta);
+    for (const foot of this.animator.footWorld) foot.add(delta);
+    this.fabric.shift(delta);
+    this.fx.shift(delta, this.ctx.terrain);
+    this.object.updateMatrixWorld(true);
   }
 
   lookAt(target: THREE.Vector3 | null): void {
@@ -419,7 +459,7 @@ export class Player implements IPlayer, FacingCapable {
       const delta = angleDelta(previousHeading, targetHeading);
       // slow right down to pivot on sharp reversals instead of sweeping a wide arc
       const alignment = smoothstep(-0.3, 0.7, Math.cos(delta));
-      const top = sprint ? PLAYER_SPEED.sprint : PLAYER_SPEED.walk;
+      const top = sprint || this.airborneValue ? PLAYER_SPEED.sprint : PLAYER_SPEED.walk;
       targetSpeed = top * wishLength * slopeFactor * lerp(0.25, 1, alignment) * (1 - 0.6 * stumble);
     } else if (this.bodyAction === 'inspect' || this.bodyAction === 'reach') {
       // turn to whatever is being touched
@@ -474,6 +514,8 @@ export class Player implements IPlayer, FacingCapable {
       position.y = y;
     }
 
+    if (this.ledges) this.blockLedges(prevX, prevZ, dirX, dirZ);
+
     const movedX = position.x - prevX;
     const movedZ = position.z - prevZ;
     const distance = Math.hypot(movedX, movedZ);
@@ -487,7 +529,8 @@ export class Player implements IPlayer, FacingCapable {
       this.snapY = false;
       this.velocity.set(0, 0, 0);
     } else {
-      position.y = damp(position.y, ground, tuning.groundFollow, dt);
+      if (this.ledges) this.fall(ground, dt);
+      else position.y = damp(position.y, ground, tuning.groundFollow, dt);
       this.velocity.set(movedX / dt, (position.y - prevY) / dt, movedZ / dt);
     }
     this.speedValue = actualSpeed;
@@ -523,7 +566,7 @@ export class Player implements IPlayer, FacingCapable {
     const gust = ctx.wind.gust;
 
     const wantShield = this.bodyAction === 'none' && this.stumbleTime < 0 ? smoothstep(0.4, 0.75, gust) * smoothstep(4, 6.5, windSpeed) : 0;
-    if (wantShield > 0.5) this.shieldHold = 1.1;
+    if (wantShield > 0.5 || this.stormExposure > 0.5) this.shieldHold = 1.1;
     else this.shieldHold -= dt;
     const shieldTarget = this.bodyAction !== 'none' ? 0 : Math.max(wantShield, this.shieldHold > 0 ? 1 : 0);
     if (this.shieldAmount < 0.05 && shieldTarget > 0) {
@@ -539,7 +582,7 @@ export class Player implements IPlayer, FacingCapable {
     const P = this.animator.params;
     P.time = elapsed;
     P.speed = actualSpeed;
-    P.distance = distance;
+    P.distance = this.airborneValue ? distance * 0.22 : distance;
     P.turnRate = angleDelta(previousHeading, this.headingValue) / dt;
     P.accel = (this.moveSpeed - previousSpeed) / dt;
     P.heading = this.headingValue;
@@ -553,7 +596,7 @@ export class Player implements IPlayer, FacingCapable {
     P.stumble = stumble;
     P.stumbleSide = this.stumbleSide;
     this.updateReach();
-    this.animator.update(dt, position, terrain);
+    this.animator.update(dt, position, this.ledges ? this.footing : terrain);
 
     // ------------------------------------------------------- fabric + feet
     this.object.updateMatrixWorld(true);
@@ -593,6 +636,28 @@ export class Player implements IPlayer, FacingCapable {
     if (this.lookAroundTime >= 0) {
       this.lookAroundTime += dt;
       if (this.lookAroundTime >= LOOK_AROUND_DURATION) this.endLookAround();
+    }
+
+    // left alone for half a minute, the explorer sits down; any movement input gets them up again
+    const move = this.ctx.input.move;
+    const wantsMove = this.controlEnabled && move.x * move.x + move.y * move.y > 0.01;
+    if (this.bodyAction === 'sit') {
+      if ((wantsMove || !this.controlEnabled) && this.actionTime >= SIT_DOWN && this.actionTime < SIT_RISE_START) {
+        this.actionTime = SIT_RISE_START;
+      }
+      this.restTime = 0;
+    } else if (this.stateValue === 'idle' && this.bodyAction === 'none' && this.controlEnabled && !wantsMove && this.stumbleTime < 0) {
+      this.restTime += dt;
+      if (this.restTime >= SIT_AFTER_IDLE) {
+        this.restTime = 0;
+        this.endLookAround();
+        this.bodyAction = 'sit';
+        this.actionTime = 0;
+        this.stateValue = 'inspect';
+        this.moveSpeed = 0;
+      }
+    } else {
+      this.restTime = 0;
     }
 
     // an explorer left standing for a while takes in the surroundings
@@ -798,8 +863,43 @@ export class Player implements IPlayer, FacingCapable {
 
   // ------------------------------------------------------------------ steps
 
+  /** A step up higher than a knee is a wall; slide along it. */
+  private blockLedges(prevX: number, prevZ: number, dirX: number, dirZ: number): void {
+    const p = this.position;
+    const terrain = this.ctx.terrain;
+    const reach = this.moveSpeed > 0.05 ? 0.35 : 0;
+    const high = (x: number, z: number): boolean => terrain.heightAt(x, z) - p.y > (this.airborneValue ? 1.15 : 0.6);
+    if (!high(p.x + dirX * reach, p.z + dirZ * reach) && !high(p.x, p.z)) return;
+    if (!high(p.x + Math.sign(dirX) * 0.35, prevZ)) p.z = prevZ;
+    else if (!high(prevX, p.z + Math.sign(dirZ) * 0.35)) p.x = prevX;
+    else {
+      p.x = prevX;
+      p.z = prevZ;
+    }
+  }
+
+  private fall(ground: number, dt: number): void {
+    const p = this.position;
+    if (!this.airborneValue) {
+      if (p.y - ground < 0.6) {
+        p.y = damp(p.y, ground, PLAYER_TUNING.groundFollow, dt);
+        return;
+      }
+      this.airborneValue = true;
+      this.fallSpeed = 0;
+    }
+    this.fallSpeed = Math.min(this.fallSpeed + 17 * dt, this.fallLimit);
+    p.y -= this.fallSpeed * dt;
+    if (p.y <= ground && this.fallSpeed >= 0) {
+      p.y = ground;
+      this.airborneValue = false;
+      this.onFootfall(0);
+      this.onFootfall(1);
+    }
+  }
+
   private onFootfall(side: number): void {
-    if (!this.visible) return;
+    if (!this.visible || this.airborneValue) return;
     const ctx = this.ctx;
     const terrain = ctx.terrain;
     const foot = this.animator.footWorld[side];

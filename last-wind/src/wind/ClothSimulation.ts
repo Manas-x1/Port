@@ -16,7 +16,7 @@
  * No allocations after construction.
  */
 import * as THREE from 'three';
-import { clamp, clamp01, createNoise2D, createRng, damp, fbm } from '../core/math';
+import { lerp, clamp, clamp01, createNoise2D, createRng, damp, fbm } from '../core/math';
 import { CLOTH_RED, CLOTH_RED_DEEP, CLOTH_RED_LIGHT } from '../core/palette';
 import type { Collider, ITerrain, IWindSystem } from '../core/types';
 
@@ -118,6 +118,9 @@ function cellExists(c: number, r: number): boolean {
   return true;
 }
 
+/** Rows 0..CAPE_HOLD lie over the wearer's shoulders and pack; the rest of the cape hangs free. */
+const CAPE_HOLD = 6;
+
 export class ClothSimulation {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   readonly params: ClothSimParams = {
@@ -146,6 +149,27 @@ export class ClothSimulation {
   energy = 0;
   /** Lowest particle height from the last step. */
   minY = 0;
+
+  /** Wrapped round a seated figure: where they sit and how firmly the fabric is drawn in (0 = not wrapped). */
+  readonly wrap = { x: 0, y: 0, z: 0, heading: 0, amount: 0, /** 0 sitting, 1 standing. */ stand: 0, /** 0..1 spread on the air. */ billow: 0, /** 0..1 how fast the wearer moves. */ flow: 0 };
+
+  /** Moves the whole fabric with its wearer, so only the difference is left to the simulation. */
+  carry(dx: number, dy: number, dz: number): void {
+    // a cape's hem keeps up a little less than its shoulders: that lag is what streams behind a runner
+    const lag = this.wrap.stand;
+    for (let r = 0; r < CLOTH_ROWS; r++) {
+      const k = 1 - 0.07 * lag * Math.max(0, r - CAPE_HOLD) / (CLOTH_ROWS - 1 - CAPE_HOLD);
+      for (let c = 0; c < CLOTH_COLS; c++) {
+        const i = clothIndex(c, r) * 3;
+        this.pos[i] += dx * k;
+        this.prev[i] += dx * k;
+        this.pos[i + 1] += dy;
+        this.prev[i + 1] += dy;
+        this.pos[i + 2] += dz * k;
+        this.prev[i + 2] += dz * k;
+      }
+    }
+  }
 
   readonly count = CLOTH_COLS * CLOTH_ROWS;
   private readonly pos = new Float32Array(this.count * 3);
@@ -200,6 +224,7 @@ export class ClothSimulation {
 
   private readonly shaderUniforms = {
     uClothFray: { value: CLOTH_LOOK.fray as number },
+    uClothTorn: { value: 0 },
     uClothFogKeep: { value: CLOTH_LOOK.fogKeep as number },
     uClothTranslucency: { value: CLOTH_LOOK.translucency as number },
     uClothSunView: { value: new THREE.Vector3(0, 1, 0) },
@@ -424,6 +449,7 @@ vClothEdge = aClothEdge;`,
 varying vec2 vClothUv;
 varying float vClothEdge;
 uniform float uClothFray;
+uniform float uClothTorn;
 uniform float uClothFogKeep;
 uniform float uClothTranslucency;
 uniform vec3 uClothSunView;
@@ -448,6 +474,8 @@ float clothNoise( vec2 p ) {
 	// frayed, torn outline: bite into the outermost ring of the sheet
 	float clothBite = clothNoise( vClothUv * vec2( 34.0, 90.0 ) ) * 0.65 + clothNoise( vClothUv * vec2( 91.0, 243.0 ) ) * 0.35;
 	if ( vClothEdge < uClothFray * ( clothBite - 0.5 ) * 1.1 ) discard;
+	// ripped across: a slanting, ragged line about half way down
+	if ( uClothTorn > 0.5 && vClothUv.y > 0.56 + 0.16 * ( vClothUv.x - 0.5 ) + 0.16 * ( clothBite - 0.5 ) ) discard;
 	// weave (fades out with distance so it never shimmers) and blotchy fade
 	float clothThreads = sin( vClothUv.x * 940.0 ) * sin( vClothUv.y * 2500.0 );
 	float clothWeaveFade = 1.0 - smoothstep( 0.2, 0.9, fwidth( vClothUv.x * 940.0 ) );
@@ -478,7 +506,7 @@ float clothNoise( vec2 p ) {
 #endif`,
         );
     };
-    material.customProgramCacheKey = () => 'last-wind-cloth-v1';
+    material.customProgramCacheKey = () => 'last-wind-cloth-v2';
     return material;
   }
 
@@ -579,6 +607,13 @@ float clothNoise( vec2 p ) {
     return out.set(x / n, y / n, z / n);
   }
 
+  /** A caught hem (see ICloth.snag). */
+  snag: THREE.Vector3 | null = null;
+
+  set torn(value: number) {
+    this.shaderUniforms.uClothTorn.value = value;
+  }
+
   /** True if every particle is finite (QA hook). */
   isHealthy(): boolean {
     for (let i = 0; i < this.pos.length; i++) if (!Number.isFinite(this.pos[i])) return false;
@@ -611,6 +646,8 @@ float clothNoise( vec2 p ) {
       this.integrate();
       // the carrier pulls first, so the constraints get the last word and the edge is not left stretched
       this.applyCarrier();
+      this.applyWrap();
+      this.applyCape();
       for (let k = 0; k < ITERATIONS; k++) {
         this.solveConstraints();
         this.applyPins();
@@ -856,7 +893,113 @@ float clothNoise( vec2 p ) {
     }
   }
 
-  private applyCarrier(): void {
+  /**
+   * Draws the fabric into a shawl: its length runs round the back from knee to knee, its width hangs from
+   * the shoulders to the ground in a slight spiral. It only leans on him: light at the back, and the torn
+   * ends are all but free, so the wind keeps moving it.
+   */
+  private applyWrap(): void {
+    const w = this.wrap;
+    const amount = w.amount * (1 - w.stand);
+    if (amount <= 0.001) return;
+    const pos = this.pos;
+    const sinH = Math.sin(w.heading);
+    const cosH = Math.cos(w.heading);
+    for (let r = 0; r < CLOTH_ROWS; r++) {
+      const v = r / (CLOTH_ROWS - 1);
+      const angle = (v - 0.48) * 4.7; // 0 = straight behind
+      const side = Math.sin(angle);
+      const back = Math.cos(angle);
+      const ends = Math.min(1, Math.abs(v - 0.48) * 2);
+      const alpha = 1 - Math.exp(-lerp(6.5, 2.4, ends) * amount * FIXED_STEP);
+      for (let c = 0; c < CLOTH_COLS; c++) {
+        const idx = clothIndex(c, r);
+        if (!this.active[idx]) continue;
+        const down = c / (CLOTH_COLS - 1);
+        const flare = 0.9 + 0.26 * down + 0.1 * ends + 0.05 * Math.sin(angle * 4 + down * 2) + 0.045 * Math.sin(this.simTime * 1.7 + v * 9);
+        const lx = side * 0.47 * flare;
+        const lz = -0.07 - back * (back > 0 ? 0.54 : 0.56) * flare;
+        const ly = lerp(0.98, 0.06, down) + (0.45 - v) * 0.3;
+        const i = idx * 3;
+        pos[i] += (w.x + lx * cosH + lz * sinH - pos[i]) * alpha;
+        pos[i + 1] += (w.y + ly - pos[i + 1]) * alpha;
+        pos[i + 2] += (w.z - lx * sinH + lz * cosH - pos[i + 2]) * alpha;
+      }
+    }
+  }
+
+/**
+   * Worn as a cape: the first rows lie over the shoulders and the pack, everything below hangs and streams by
+   * itself. A light hand keeps it behind the wearer, sets how far it trails and opens it out on a glide.
+   */
+  private applyCape(): void {
+    const w = this.wrap;
+    const amount = w.amount * w.stand;
+    if (amount <= 0.001) return;
+    const pos = this.pos;
+    const sinH = Math.sin(w.heading);
+    const cosH = Math.cos(w.heading);
+    const t = this.simTime;
+    const hold = 1 - Math.exp(-34 * amount * FIXED_STEP);
+    for (let r = 0; r < CLOTH_ROWS; r++) {
+      const over = Math.min(1, r / CAPE_HOLD);
+      const down = Math.max(0, r - CAPE_HOLD) / (CLOTH_ROWS - 1 - CAPE_HOLD);
+      const guide = r <= CAPE_HOLD ? hold : 1 - Math.exp(-lerp(5, 2.6, down) * amount * FIXED_STEP);
+      for (let c = 0; c < CLOTH_COLS; c++) {
+        const idx = clothIndex(c, r);
+        if (!this.active[idx]) continue;
+        const u = (c / (CLOTH_COLS - 1)) * 2 - 1;
+        const edge = Math.abs(u);
+        let lx: number;
+        let ly: number;
+        let lz: number;
+        if (r <= CAPE_HOLD) {
+          // from the collarbones, up over the shoulders, back across the top of the pack
+          lx = u * (0.4 + 0.03 * over);
+          ly = 1.36 + 0.13 * Math.sin(Math.PI * Math.min(1, over * 1.15)) - 0.09 * edge * edge;
+          lz = 0.2 - 0.74 * over - 0.05 * edge;
+        } else {
+          const trail = 0.95 * w.flow * Math.pow(down, 0.85) + 0.16 * down;
+          const fold = 0.06 * Math.sin(u * 7 + down * 2.2) * down;
+          const sway = (0.1 + 0.12 * w.flow) * down * Math.sin(t * 1.15 + down * 2.4);
+          lx = u * (0.43 + 0.12 * down + 0.42 * w.billow * down) + sway + 0.1 * down;
+          ly = 1.34 - 1.42 * down * (1 - 0.3 * w.flow) + w.billow * down * (0.86 + 0.1 * Math.sin(t * 7 + u * 3));
+          lz = -0.56 - trail - 0.75 * w.billow * down + fold + 0.05 * w.flow * Math.sin(t * 8 - down * 7 + u);
+        }
+        const i = idx * 3;
+        if (this.snag && r > CAPE_HOLD) {
+          // stretched from his shoulders to the hook, gathered to a point there and shivering with the strain
+          const s = this.snag;
+          const pull = Math.pow(down, 0.9);
+          const gather = 1 - 0.86 * down;
+          const bx = w.x + (u * 0.43 * gather) * cosH - 0.5 * sinH;
+          const bz = w.z - (u * 0.43 * gather) * sinH - 0.5 * cosH;
+          const tight = 1 - Math.exp(-40 * FIXED_STEP);
+          const shiver = 0.025 * Math.sin(t * 31 + r) * Math.sin(Math.PI * down);
+          pos[i] += (lerp(bx, s.x + u * 0.05 * cosH, pull) + shiver - pos[i]) * tight;
+          pos[i + 1] += (lerp(w.y + 1.36, s.y, pull) - pos[i + 1]) * tight;
+          pos[i + 2] += (lerp(bz, s.z - u * 0.05 * sinH, pull) - pos[i + 2]) * tight;
+          continue;
+        }
+        pos[i] += (w.x + lx * cosH + lz * sinH - pos[i]) * guide;
+        pos[i + 1] += (w.y + ly - pos[i + 1]) * guide;
+        pos[i + 2] += (w.z - lx * sinH + lz * cosH - pos[i + 2]) * guide;
+        if (r <= CAPE_HOLD || amount < 0.5) continue;
+        // never through the pack or the legs
+        const dx = pos[i] - w.x;
+        const dz = pos[i + 2] - w.z;
+        const back = dx * sinH + dz * cosH;
+        const side = dx * cosH - dz * sinH;
+        const limit = pos[i + 1] - w.y > 0.85 ? -0.5 : -0.24;
+        if (back > limit && Math.abs(side) < 0.34) {
+          pos[i] += (limit - back) * sinH;
+          pos[i + 2] += (limit - back) * cosH;
+        }
+      }
+    }
+  }
+
+    private applyCarrier(): void {
     const carrier = this.carrier;
     if (carrier.strength <= 0.01) return;
     const pos = this.pos;

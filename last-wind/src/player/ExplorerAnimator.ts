@@ -17,14 +17,19 @@ import * as THREE from 'three';
 import type { ITerrain } from '../core/types';
 import { TAU, clamp, clamp01, damp, easeInOutCubic, lerp, smoothstep } from '../core/math';
 import { ExplorerRig, RIG, SIDE_SIGN } from './ExplorerRig';
-import { ARM, ARM_STRIDE, CH, FOOT, FOOT_STRIDE, POSE_KNEEL, POSE_KNEEL_DOWN, POSE_LYING, POSE_PUSH, POSE_REACH, REST_HAND, createPose, lerpPose } from './Pose';
+import { ARM, ARM_STRIDE, CH, FOOT, FOOT_STRIDE, POSE_KNEEL, POSE_KNEEL_DOWN, POSE_LYING, POSE_PUSH, POSE_REACH, POSE_SIT, REST_HAND, createPose, lerpPose } from './Pose';
 import type { Pose } from './Pose';
 
-export type BodyAction = 'none' | 'lying' | 'wake' | 'inspect' | 'kneel' | 'reach' | 'raise-hand';
+export type BodyAction = 'none' | 'lying' | 'wake' | 'inspect' | 'kneel' | 'reach' | 'raise-hand' | 'sit';
 
 export const WAKE_DURATION = 4.5;
 export const INSPECT_DURATION = 1.6;
 export const KNEEL_DURATION = 4.0;
+/** Idle rest: sit down over SIT_DOWN seconds, stay until the action clock is moved to SIT_RISE_START, rise over SIT_RISE. */
+export const SIT_DOWN = 1.5;
+export const SIT_RISE_START = 10000;
+export const SIT_RISE = 1.0;
+export const SIT_DURATION = SIT_RISE_START + SIT_RISE;
 export const REACH_DURATION = 3.0;
 export const RAISE_HAND_DURATION = 3.5;
 export const STUMBLE_DURATION = 0.8;
@@ -607,6 +612,25 @@ export class ExplorerAnimator {
           F[footR + FOOT.Y] += 0.09 * arc;
           F[CH.HIP_PITCH] += 0.14 * arc;
           F[CH.SPINE_PITCH] += 0.08 * arc;
+        }
+        return;
+      }
+
+      case 'sit': {
+        const S = POSE_SIT;
+        if (t < SIT_DOWN) {
+          lerpPose(F, loco, S, easeInOutCubic(t / SIT_DOWN));
+        } else if (t < SIT_RISE_START) {
+          F.set(S);
+          const breath = Math.sin((t - SIT_DOWN) * 1.3);
+          F[CH.HIP_Y] += 0.004 * breath;
+          F[CH.CHEST_PITCH] -= 0.014 * breath;
+          F[CH.HEAD_PITCH] += 0.06 * Math.sin((t - SIT_DOWN) * 0.5);
+          F[CH.HEAD_YAW] += 0.35 * Math.sin((t - SIT_DOWN) * 0.23);
+        } else {
+          const raw = clamp01((t - SIT_RISE_START) / SIT_RISE);
+          lerpPose(F, S, loco, easeInOutCubic(raw));
+          F[CH.HIP_PITCH] += 0.18 * Math.sin(Math.PI * raw);
         }
         return;
       }

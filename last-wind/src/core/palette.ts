@@ -19,9 +19,9 @@ export const EXPLORER = {
 
 export const PALETTE = {
   crashSite: {
-    sandLight: 0xe9dfcc, // dusty beige, lit
-    sand: 0xd8cbb3,
-    sandShadow: 0xb3a892,
+    sandLight: 0xeccfae, // dusty red-gold, lit
+    sand: 0xd9ad86,
+    sandShadow: 0xb17f61,
     rock: 0x8c8780, // muted grey
     rockDark: 0x5d5b58,
     hullLight: 0xc9cdd0, // ship plating
@@ -33,8 +33,8 @@ export const PALETTE = {
     ancient: 0x4d4a55, // first hint of the purple-grey ancient stone
     glow: 0xffe6b8, // warm ivory light
     skyTop: 0x9fb3bd,
-    skyHorizon: 0xe6dfd2,
-    fog: 0xdfd8ca,
+    skyHorizon: 0xead5bf,
+    fog: 0xe2cab0,
   },
   redCanyons: {
     sand: 0xe0b98a,

@@ -51,6 +51,9 @@ export class InputManager implements IInput {
   private sprintHeld = false;
   private anyFlag = false;
   private interactFlag = false;
+  private jumpFlag = false;
+  private jumpKey = false;
+  private jumpPad = false;
   private pauseFlag = false;
 
   private override: { x: number; y: number; sprint: boolean } | null = null;
@@ -85,6 +88,14 @@ export class InputManager implements IInput {
 
   get anyPressed(): boolean {
     return this.anyFlag;
+  }
+
+  get jumpPressed(): boolean {
+    return this.enabled && this.jumpFlag;
+  }
+
+  get jumpHeld(): boolean {
+    return this.enabled && (this.jumpKey || this.jumpPad);
   }
 
   get interactPressed(): boolean {
@@ -131,6 +142,7 @@ export class InputManager implements IInput {
   endFrame(): void {
     this.anyFlag = false;
     this.interactFlag = false;
+    this.jumpFlag = false;
     this.pauseFlag = false;
   }
 
@@ -169,12 +181,17 @@ export class InputManager implements IInput {
     if (!event.repeat) {
       this.anyFlag = true;
       if (code === 'KeyE') this.interactFlag = true;
+      if (code === 'Space') {
+        this.jumpFlag = true;
+        this.jumpKey = true;
+      }
       else if (code === 'Escape') this.pauseFlag = true;
     }
     this.held.add(code);
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
+    if (event.code === 'Space') this.jumpKey = false;
     this.held.delete(event.code);
     // A released modifier can swallow the keyup of keys pressed with it.
     if (event.code === 'MetaLeft' || event.code === 'MetaRight') this.held.clear();
@@ -194,6 +211,7 @@ export class InputManager implements IInput {
   };
 
   private clearHeld(): void {
+    this.jumpKey = false;
     this.held.clear();
     this.sprintHeld = false;
     this.padX = 0;
@@ -283,6 +301,9 @@ export class InputManager implements IInput {
     const interact = down(PAD_A);
     if (interact && !this.padInteractWas) this.interactFlag = true;
     this.padInteractWas = interact;
+    const jump = down(2);
+    if (jump && !this.jumpPad) this.jumpFlag = true;
+    this.jumpPad = jump;
 
     const pause = down(PAD_START);
     if (pause && !this.padPauseWas) this.pauseFlag = true;

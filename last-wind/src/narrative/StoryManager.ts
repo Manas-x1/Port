@@ -896,7 +896,7 @@ export class StoryManager implements IStory {
         const chapter = this.chapter;
         if (!chapter) break;
         this.chapterCompleted = true;
-        ctx.events.emit('chapter:complete', { id: chapter.id, next: action.next });
+        ctx.events.emit('chapter:complete', { id: chapter.id, next: action.next, through: action.through });
         break;
       }
 

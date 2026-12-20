@@ -223,6 +223,32 @@ export const POSE_KNEEL_DOWN: Pose = (() => {
   return p;
 })();
 
+/** Sitting on the ground, knees drawn up, hands resting on them — the idle rest pose. */
+export const POSE_SIT: Pose = (() => {
+  const p = basePose();
+  p[CH.HIP_Y] = 0.23;
+  p[CH.HIP_Z] = -0.16;
+  p[CH.HIP_PITCH] = -0.12;
+  p[CH.SPINE_PITCH] = 0.22;
+  p[CH.CHEST_PITCH] = 0.14;
+  p[CH.HEAD_PITCH] = -0.08;
+
+  p[armL + ARM.IK] = 1;
+  p[armL + ARM.HX] = 0.17;
+  p[armL + ARM.HY] = 0.5;
+  p[armL + ARM.HZ] = 0.3;
+  p[armR + ARM.IK] = 1;
+  p[armR + ARM.HX] = -0.17;
+  p[armR + ARM.HY] = 0.5;
+  p[armR + ARM.HZ] = 0.3;
+
+  p[footL + FOOT.X] = 0.15;
+  p[footL + FOOT.Z] = 0.44;
+  p[footR + FOOT.X] = -0.15;
+  p[footR + FOOT.Z] = 0.4;
+  return p;
+})();
+
 /** Crouched reach for `inspect`. The right-hand target is overwritten per use. */
 export const POSE_REACH: Pose = (() => {
   const p = basePose();

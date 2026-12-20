@@ -10,6 +10,7 @@ import type {
   ChapterId,
   ChapterInstance,
   Disposable,
+  FadeTone,
   GameContext,
   GameEvents,
   IPostFX,
@@ -122,7 +123,7 @@ export class Game {
 
     ctx.events.on('story:milestone', () => this.saveProgress());
     ctx.events.on('cloth:beat-arrived', () => this.saveProgress());
-    ctx.events.on('chapter:complete', (payload) => void this.onChapterComplete(payload.id, payload.next));
+    ctx.events.on('chapter:complete', (payload) => void this.onChapterComplete(payload.id, payload.next, payload.through));
 
     window.addEventListener('resize', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -156,9 +157,12 @@ export class Game {
     this.onResize();
 
     await ctx.ui.fadeTo(1, 0);
-    await this.buildChapter(FIRST_CHAPTER);
+    // The home screen shows the chapter the saved journey is in.
+    const menuChapter = this.menuChapter();
+    await this.buildChapter(menuChapter);
     this.chapterPristine = true;
-    ctx.player.setLying();
+    if (menuChapter === FIRST_CHAPTER) ctx.player.setLying();
+    else if (ctx.player.state === 'lying') void ctx.player.play('wake');
     ctx.player.controlEnabled = false;
     ctx.input.enabled = false;
 
@@ -175,6 +179,11 @@ export class Game {
   }
 
   // -------------------------------------------------------------- chapters
+
+  private menuChapter(): ChapterId {
+    const saved = this.ctx.save.load()?.chapter;
+    return saved && CHAPTERS[saved] ? saved : FIRST_CHAPTER;
+  }
 
   private async buildChapter(id: ChapterId): Promise<ChapterInstance> {
     const ctx = this.mutableCtx;
@@ -253,11 +262,11 @@ export class Game {
     this.terrainProxy.target = null;
   }
 
-  private async enterChapter(id: ChapterId, restore: SaveData | null, fadeOut = 1.2, fadeIn = 3): Promise<void> {
+  private async enterChapter(id: ChapterId, restore: SaveData | null, fadeOut = 1.2, fadeIn = 3, tone: FadeTone = 'dark'): Promise<void> {
     const ctx = this.ctx;
     this.mode = 'transition';
     ctx.input.enabled = false;
-    await ctx.ui.fadeTo(1, fadeOut);
+    await ctx.ui.fadeTo(1, fadeOut, tone);
     ctx.ui.hideMainMenu();
     ctx.ui.setPaused(false);
     ctx.audio.setPaused(false);
@@ -310,16 +319,19 @@ export class Game {
     ctx.story.reset();
     ctx.player.setVisible(true);
     ctx.cloth.holdAt(null);
-    await this.buildChapter(FIRST_CHAPTER);
+    // The home screen shows the chapter the saved journey is in.
+    const menuChapter = this.menuChapter();
+    await this.buildChapter(menuChapter);
     this.chapterPristine = true;
-    ctx.player.setLying();
+    if (menuChapter === FIRST_CHAPTER) ctx.player.setLying();
+    else if (ctx.player.state === 'lying') void ctx.player.play('wake');
     ctx.player.controlEnabled = false;
     this.mode = 'menu';
     ctx.ui.showMainMenu({ canContinue: ctx.save.hasSave() });
     void ctx.ui.fadeTo(0, 2);
   }
 
-  private async onChapterComplete(id: ChapterId, next?: ChapterId): Promise<void> {
+  private async onChapterComplete(id: ChapterId, next?: ChapterId, through: FadeTone = 'dark'): Promise<void> {
     if (this.mode === 'transition') return;
     const ctx = this.ctx;
     if (next && CHAPTERS[next]) {
@@ -334,7 +346,8 @@ export class Game {
         savedAt: Date.now(),
       };
       ctx.save.save(carried);
-      await this.enterChapter(next, carried, 2.5, 3.5);
+      if (through === 'light') await this.enterChapter(next, carried, 1.1, 2.8, through);
+      else await this.enterChapter(next, carried, 2.5, 3.5);
       return;
     }
     if (id === LAST_CHAPTER) {
@@ -548,7 +561,7 @@ export class GameDebug {
 
     // If the cloth is held by a story flag, go and touch whatever is nearest and enabled.
     const beat = ctx.cloth.currentBeat;
-    const held = !!beat?.requiresFlag && !ctx.story.getFlag(beat.requiresFlag) && ctx.story.getFlag('awake');
+    const held = !!beat?.requiresFlag && !ctx.story.getFlag(beat.requiresFlag) && (ctx.story.getFlag('awake') || ctx.chapter.id !== FIRST_CHAPTER);
     if (held) {
       let best = Infinity;
       for (const item of ctx.chapter.interactables) {
@@ -559,6 +572,19 @@ export class GameDebug {
           tx = item.position.x;
           tz = item.position.z;
           stop = Math.max(0.6, item.radius * 0.5);
+        }
+      }
+      // Nothing to touch yet: walk to a repeatable mechanism that has not woken (it may need to be approached).
+      if (best === Infinity) {
+        for (const item of ctx.chapter.interactables) {
+          if (item.enabled || item.once !== false) continue;
+          const d = Math.hypot(item.position.x - player.x, item.position.z - player.z);
+          if (d < best && d < 80) {
+            best = d;
+            tx = item.position.x;
+            tz = item.position.z;
+            stop = 1.5;
+          }
         }
       }
     }

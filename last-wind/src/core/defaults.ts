@@ -35,6 +35,7 @@ export function createWindUniforms(): WindUniforms {
     uWindDir: { value: new THREE.Vector2(0, 1) },
     uWindStrength: { value: 0 },
     uGust: { value: 0 },
+    uWorldShift: { value: new THREE.Vector2() },
   };
 }
 

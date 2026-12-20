@@ -100,7 +100,7 @@ const DEEP: MusicPreset['partials'] = [
 ];
 
 export const AMBIENCE: Record<ChapterId, AmbiencePreset> = {
-  // Vast, dry, hollow air. A rumble almost below hearing. The wreck ticks as it cools.
+  // Vast, dry, hollow air. A rumble almost below hearing.
   'crash-site': {
     air: 0.03,
     airF1: 210,
@@ -118,7 +118,7 @@ export const AMBIENCE: Record<ChapterId, AmbiencePreset> = {
     reverbTone: 4200,
     verbSend: 0.08,
     rise: 0,
-    ticks: { kind: 'metal', min: 5, max: 17, gain: 0.5, origin: { x: 0, z: 0, range: 70 } },
+    ticks: null,
   },
   // Walls on both sides: the wind sings a note in the stone.
   'red-canyons': {
