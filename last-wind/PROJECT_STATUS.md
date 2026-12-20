@@ -1,67 +1,53 @@
 # Project Status
 
-_Last updated: 2026-12-20 (Phase 6 in progress)_
+_Last updated: 2026-12-20 — production pass 1 closed at Chapter 2 (owner's decision)._
 
 ## Milestones
 
 | Phase | Scope | Status |
 |---|---|---|
 | 01 | Environment audit, architecture, contracts, agent setup | Done |
-| 02 | Movement and camera | Done — procedural explorer, camera-relative movement, long-lens cinematic rig |
-| 03 | Cloth and wind | Done — wind field, Verlet cloth, 14-state behaviour machine, dust |
-| 04 | First playable chapter (The Crash) | **Done and verified** — full route completed end to end by the QA autopilot in ~130 s game time, no console errors |
-| 05 | Visual development pipeline | Done for Chapter 1 — terrain generator, prop kit, atmosphere, post-processing; reused by all later chapters |
-| 06 | World expansion (chapters 2–7) | In progress — chapters 2–6 being built in parallel; chapter 7 queued |
-| 07 | Narrative | Bible and GDD written; story sequencer live; per-chapter beats land with each chapter |
-| 08 | Audio | Synthesised wind, ambience, cloth voice, footsteps, one-shots and generative music integrated; needs a listening pass |
-| 09 | Polish | Ongoing |
-| 10 | QA and integration | Chapter 1 verified; full-game pass pending chapters 2–7 |
+| 02 | Movement and camera | Done |
+| 03 | Cloth and wind | Done |
+| 04 | First playable chapter — I, The Crash | **Done and verified** (autopilot completes the full route, no console errors) |
+| 05 | Visual development pipeline | Done (terrain generator, prop kit, atmosphere, post-processing) |
+| 06 | World expansion | Chapter II (The Red Canyons) built and registered; **not play-tested** — owner will play-test. Chapters III–VII deferred to the next pass |
+| 07 | Narrative | Bible + GDD (with level specs for chapters 2–7) written; story sequencer live |
+| 08 | Audio | Synthesised and integrated; never listened to — needs a human listening pass |
+| 09 | Polish | Chapter 1 pass done (terrain shading, exposure, cards) |
+| 10 | QA and integration | Chapter 1 verified. Code-review QA was started and stopped early to save usage — no findings were delivered |
 
-## First playable milestone — checklist (brief §26)
+## What was verified, and how
 
-| Requirement | Result |
+| Check | Result |
 |---|---|
-| Enter an alien landscape | Yes — crash site, menu over the live scene |
-| Control the explorer | Yes — WASD/arrows, Shift sprint, E interact, Esc pause, gamepad |
-| Move across the terrain | Yes — feet planted by IK, slope-aware, collision |
-| Observe the cloth / watch it respond to wind | Yes — Verlet fabric driven by the shared wind field |
-| Follow the cloth; see it wait or move ahead | Yes — caught on the mast, rests, waits, gets snagged, rushes over the ridge, circles, reveals |
-| Reach an environmental landmark | Yes — the Listening Stones, revealed by a camera rise at the ridge crest |
-| Discover something meaningful | Yes — touching the heart stone wakes the ring, raises the buried pylons and turns the wind toward the Wind Gate |
+| `npx tsc --noEmit` | Clean |
+| Chapter 1 end to end (QA autopilot: wake → follow cloth → ridge reveal → wake the stones → Wind Gate) | Passes, ~130–170 s game time, all five milestones, no errors |
+| Real-time keyboard input, pause menu, Continue from a save | Work |
+| Chapter 1 performance (1048 × 1060, DPR 1.25, high) | 141 draw calls, ~94k triangles, sim step 0.22 ms, step + render 1.8 ms |
+| Chapter 2 | Loads via `?skipmenu&chapter=red-canyons`: no console errors, intro beat runs, `ch2-arrived` set, explorer has control, 110 draw calls / ~109k triangles. Nothing beyond the first 16 s has been exercised |
 
-Measured on the dev machine (1048 × 1060, DPR 1.25, high quality): 141 draw calls, ~94k triangles, simulation step 0.22 ms, step + render 1.8 ms per frame.
+## Agents
 
-## Active agents (max 10 including the director)
+All agents are stopped. Roster and ownership: `AGENT_REGISTRY.md`.
 
-| Agent | Task | State |
-|---|---|---|
-| 01 Director | Integration, contracts, QA, docs | Active |
-| 03 Gameplay | `walkTo`, `setVisible`, kneel / reach / raise-hand | Active |
-| 04 Wind & Cloth | Finishing Phase 3 report; then `holdAt` | Active |
-| 07 Narrative | New story actions, `requiresFlag`, cross-chapter state | Active |
-| 08 Audio & UI | Pitched one-shots, six new sounds, card styles | Active |
-| Chapter builder 2 | The Red Canyons | Active |
-| Chapter builder 3 | The Silent Architecture | Active |
-| Chapter builder 4 | The Forgotten City | Active |
-| Chapter builder 5 | The White Fields (+ plume-grass system) | Active |
-| Chapter builder 6 | The Great Structure | Active |
-
-Queued (start when a slot frees): Chapter builder 7 (The Way Out + ending), 09 Performance review, 10 QA review.
-
-## Blockers
-
-None.
+- Chapter builders for III–VII were stopped part-way when scope was cut. Left in the repo, compiling but unregistered and unused: `src/world/PlumeField.ts` and `src/world/props/WhiteFieldsProps.ts` (Chapter V groundwork).
+- The Chapter II builder was stopped after its files were complete and committed; it never delivered its final report, so its own list of deviations and limitations does not exist.
 
 ## Known issues / watch list
 
-- Audio has been level-checked by measurement only; timbre needs a human listening pass.
-- On Continue the explorer rises from the ground again (wake animation without the cinematic) — accepted for now.
-- Terrain does not cast shadows (off to avoid acne at the low sun angle).
-- The camera avoids terrain but not props; levels follow the "dollhouse rule" instead (TECHNICAL_ARCHITECTURE §11).
+- Chapter 2 is unplayed: route reachability, mechanisms, camera occlusion in the canyon and the exit into Chapter 3 (not built — completing Chapter 2 shows the "to be continued" card and returns to the menu) are all unverified in the browser.
+- Audio timbre and mix are unverified by ear.
+- On Continue the explorer rises from the ground again (short wake animation) — accepted for now.
+- Terrain does not cast shadows; the camera avoids terrain but not props (levels follow the "dollhouse rule").
+- Uncommitted after the last push: two small `Game.ts` fixes (stand up and take control when a later chapter starts directly) and this file.
 
-## Next actions
+## Next pass
 
-1. Integrate chapters 2–6 as they land; autopilot-test each via `?skipmenu&chapter=<id>`.
-2. Build chapter 7 and the ending / credits flow.
-3. Performance and QA review agents over the whole build.
-4. Full play-through from menu to credits; listening pass.
+1. Owner play-test of Chapter 2; fix what it finds.
+2. Chapters III–VII from `GAME_DESIGN_DOCUMENT.md` §11–15 on the same pipeline (`TECHNICAL_ARCHITECTURE.md` §11), then the ending and credits.
+3. QA/performance review of the whole build; listening pass.
+
+## How to run
+
+`npm --prefix last-wind run dev` → http://localhost:5180. Debug: `?skipmenu`, `?mute`, `?chapter=red-canyons`; in the console `__lastWind.debug.autopilot = true`.

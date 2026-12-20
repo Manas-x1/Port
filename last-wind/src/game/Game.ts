@@ -232,6 +232,9 @@ export class Game {
     } else {
       ctx.story.loadChapter(chapter);
     }
+    // Only the first chapter opens with the explorer on the ground; anywhere else, stand up.
+    if (chapter.id !== FIRST_CHAPTER && ctx.player.state === 'lying') void ctx.player.play('wake');
+    if (chapter.id !== FIRST_CHAPTER) ctx.player.controlEnabled = true;
     ctx.input.enabled = true;
     ctx.events.emit('chapter:loaded', { id: chapter.id });
   }
