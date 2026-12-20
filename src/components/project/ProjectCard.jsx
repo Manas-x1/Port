@@ -3,7 +3,7 @@
  * Image fills the frame (its clips play over it on hover); number, category and title sit on a bottom scrim.
  */
 import React from 'react';
-import { Link } from 'react-router-dom';
+import ProjectLink from './ProjectLink';
 import MediaPlaceholder from './MediaPlaceholder';
 import BrandBackdrop from './BrandBackdrop';
 import LoopVideo from '../ui/LoopVideo';
@@ -14,7 +14,7 @@ export default function ProjectCard({ project, index, aspect = 'aspect-square lg
   const clips = project.clips?.map((c) => c.src) ?? [];
 
   return (
-    <Link to={`/project/${project.slug}`} className="group block" aria-label={`${project.title}, ${project.category}`}>
+    <ProjectLink project={project} className="group block" aria-label={`${project.title}, ${project.category}`}>
       <div className={`frame scrim ${aspect}`}>
         {project.brand ? (
           <BrandBackdrop brand={project.brand} name={project.title} />
@@ -53,6 +53,6 @@ export default function ProjectCard({ project, index, aspect = 'aspect-square lg
           ↗
         </span>
       </div>
-    </Link>
+    </ProjectLink>
   );
 }

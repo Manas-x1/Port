@@ -1,0 +1,18 @@
+{
+  "name": "manasxz-room",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "media": "node scripts/media.mjs",
+    "predev": "npm run media",
+    "dev": "next dev --port 3100",
+    "build": "next build",
+    "start": "next start --port 3100"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  }
+}

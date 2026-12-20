@@ -916,22 +916,33 @@ export const projects = [
     },
     heroSlideshow: true,
   },
+  // Projects with `live` open straight into the scene; there is no case-study page in between.
+  // The clips play on the archive card. The scenes are built from room/ by `npm run build:room`.
   {
-    slug: 'motion-graphics',
-    title: 'Motion Graphics',
-    group: '3D',
-    category: '3D Motion Graphics',
-    description:
-      'Three seamless 3D loops built in Blender: liquid orbs, a neon tunnel and a wave grid. Each one is 6 seconds and loops with no visible cut.',
-    bullets: [],
-    skills: ['Blender'],
-    thumbnail: '/projects/motion-graphics/thumbnail.webp',
-    clipAspect: '1/1',
-    stills: [],
+    slug: 'interactive-room',
+    title: 'Interactive Room',
+    group: 'Web',
+    category: 'Interactive 3D Website',
+    live: '/room/index.html',
+    thumbnail: '/projects/interactive-room/thumbnail.webp',
     clips: [
-      { src: '/projects/motion-graphics/clips/01-liquid-orbs.mp4', poster: '/projects/motion-graphics/clips/01-liquid-orbs.webp', caption: 'Liquid orbs' },
-      { src: '/projects/motion-graphics/clips/02-neon-tunnel.mp4', poster: '/projects/motion-graphics/clips/02-neon-tunnel.webp', caption: 'Neon tunnel' },
-      { src: '/projects/motion-graphics/clips/03-wave-grid.mp4', poster: '/projects/motion-graphics/clips/03-wave-grid.webp', caption: 'Wave grid' },
+      { src: '/projects/interactive-room/clips/01-curtains-and-lamp.mp4', poster: '/projects/interactive-room/clips/01-curtains-and-lamp.webp', caption: 'Curtains and lamp' },
+      { src: '/projects/interactive-room/clips/02-window-at-night.mp4', poster: '/projects/interactive-room/clips/02-window-at-night.webp', caption: 'The window open at night' },
+      { src: '/projects/interactive-room/clips/03-bedsheet.mp4', poster: '/projects/interactive-room/clips/03-bedsheet.webp', caption: 'Pulling the bedsheet' },
+      { src: '/projects/interactive-room/clips/04-shelf.mp4', poster: '/projects/interactive-room/clips/04-shelf.webp', caption: 'Zooming in on the shelf' },
+    ],
+  },
+  {
+    slug: 'night-bazaar',
+    title: 'Night Bazaar',
+    group: 'Web',
+    category: 'Interactive 3D Website',
+    live: '/bazaar/index.html',
+    thumbnail: '/projects/night-bazaar/thumbnail.webp',
+    clips: [
+      { src: '/projects/night-bazaar/clips/01-rain-and-neon.mp4', poster: '/projects/night-bazaar/clips/01-rain-and-neon.webp', caption: 'Rain and neon' },
+      { src: '/projects/night-bazaar/clips/02-power-cut.mp4', poster: '/projects/night-bazaar/clips/02-power-cut.webp', caption: 'Power cut' },
+      { src: '/projects/night-bazaar/clips/03-tv-shop.mp4', poster: '/projects/night-bazaar/clips/03-tv-shop.webp', caption: 'The TV shop' },
     ],
   },
   {

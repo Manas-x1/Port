@@ -21,6 +21,7 @@ import LoopVideo from '../ui/LoopVideo';
 import LightboxGallery from '../ui/Lightbox';
 import HeroSlideshow from './HeroSlideshow';
 import MediaPlaceholder from './MediaPlaceholder';
+import ProjectLink from './ProjectLink';
 import ResearchSection from './ResearchSection';
 import useFitText from '../../hooks/useFitText';
 import useInView from '../../hooks/useInView';
@@ -543,7 +544,7 @@ export default function ProjectDetailLayout({ project, index, nextProject }) {
       {/* ── Next project ── */}
       {nextProject && (
         <section aria-label="Next project">
-          <Link to={`/project/${nextProject.slug}`} className="group block relative overflow-hidden">
+          <ProjectLink project={nextProject} className="group block relative overflow-hidden">
             <div className="frame h-[70svh] min-h-[420px]">
               {nextProject.thumbnail ? (
                 <img src={nextProject.thumbnail} alt="" loading="lazy" className="opacity-50" />
@@ -574,7 +575,7 @@ export default function ProjectDetailLayout({ project, index, nextProject }) {
                 </span>
               </div>
             </div>
-          </Link>
+          </ProjectLink>
         </section>
       )}
 

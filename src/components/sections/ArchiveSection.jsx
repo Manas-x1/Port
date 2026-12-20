@@ -1,7 +1,7 @@
 /**
  * ArchiveSection.jsx — the full archive as one scroll (used on Home and /work).
  *
- * Projects sit in groups (AI work, AR, Motion design, 3D). On desktop a sticky index
+ * Projects sit in groups (AI work, AR, Motion design, Web design, 3D). On desktop a sticky index
  * in the left column follows the scroll: the item in view lights up, tapping an entry
  * scrolls to it.
  */
@@ -12,9 +12,10 @@ import ProjectCard from '../project/ProjectCard';
 export const pad = (n) => String(n).padStart(2, '0');
 
 const GROUPS = [
-  { id: 'ai-work', name: 'AI work', test: (p) => p.group !== '3D' && p.group !== 'Motion' && !/\bAR\b/.test(p.category) },
+  { id: 'ai-work', name: 'AI work', test: (p) => !['3D', 'Motion', 'Web'].includes(p.group) && !/\bAR\b/.test(p.category) },
   { id: 'ar', name: 'AR', test: (p) => /\bAR\b/.test(p.category) },
   { id: 'motion', name: 'Motion design', test: (p) => p.group === 'Motion' },
+  { id: 'web', name: 'Web design', test: (p) => p.group === 'Web' },
   { id: '3d', name: '3D', test: (p) => p.group === '3D' },
 ];
 
@@ -57,7 +58,7 @@ export default function ArchiveSection() {
         <aside className="hidden lg:block lg:col-span-3">
           <nav aria-label="Archive index" className="sticky top-28 rule-t pt-4">
             {SECTIONS.map((g) => (
-              <div key={g.id} className="mb-8">
+              <div key={g.id} className="mb-[clamp(8px,2vh,32px)]">
                 <button
                   type="button"
                   onClick={() => scrollToId(g.id)}
@@ -67,7 +68,7 @@ export default function ArchiveSection() {
                 >
                   {g.name}
                 </button>
-                <ul className="list-none m-0 mt-3 p-0">
+                <ul className="list-none m-0 mt-[clamp(4px,1.2vh,12px)] p-0">
                   {g.items.map(({ p, i }) => {
                     const on = activeItem === p.slug;
                     return (
@@ -75,7 +76,7 @@ export default function ArchiveSection() {
                         <button
                           type="button"
                           onClick={() => scrollToId(`work-${p.slug}`)}
-                          className={`flex items-baseline gap-3 min-h-9 w-full text-left bg-transparent border-0 p-0 cursor-pointer t-label transition-colors duration-500 ${
+                          className={`flex items-baseline gap-3 min-h-[clamp(21px,3vh,36px)] w-full text-left bg-transparent border-0 p-0 cursor-pointer t-label transition-colors duration-500 ${
                             on ? 'text-bone-white' : 'text-steel-mid hover:text-fog-light'
                           }`}
                         >
