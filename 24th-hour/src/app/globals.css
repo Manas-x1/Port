@@ -1,0 +1,166 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-serif: var(--font-instrument), 'Times New Roman', serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-space), ui-monospace, monospace;
+  --color-ink: #f2efe8;
+}
+
+/* registered so the accent colour can be transitioned between chapters */
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f1ece0;
+}
+
+html {
+  background: #000;
+  color: var(--color-ink);
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.ui {
+  transition: --accent 1.4s ease;
+}
+.accent {
+  color: var(--accent);
+}
+
+/* small monospaced captions */
+.label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+@media (min-width: 768px) {
+  .label {
+    font-size: 11px;
+  }
+}
+
+/* interface that disappears in cinematic mode */
+.chrome {
+  transition: opacity 0.7s ease;
+}
+.cinematic .chrome {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* narrative text: positioned in the frame, animated per frame from the timeline */
+.beat {
+  position: fixed;
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+  text-shadow: 0 0 44px rgb(0 0 0 / 0.55), 0 0 14px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.6);
+}
+.beat-c {
+  left: 50%;
+  top: 50%;
+  width: min(90vw, 1100px);
+  text-align: center;
+}
+.beat-bc {
+  left: 50%;
+  bottom: clamp(96px, 17vh, 190px);
+  width: min(90vw, 760px);
+  text-align: center;
+}
+.beat-bl,
+.beat-l {
+  left: clamp(20px, 7vw, 128px);
+  bottom: clamp(96px, 17vh, 190px);
+  width: min(86vw, 34rem);
+}
+.beat-br,
+.beat-r {
+  right: clamp(20px, 7vw, 128px);
+  bottom: clamp(96px, 17vh, 190px);
+  width: min(60vw, 22rem);
+  text-align: right;
+}
+@media (max-width: 767px) {
+  .beat-br,
+  .beat-r {
+    top: 172px;
+    bottom: auto;
+    right: 20px;
+  }
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(0 0 0 / 0.25);
+  color: var(--color-ink);
+  opacity: 0.72;
+  transition: opacity 0.3s, border-color 0.3s, color 0.3s;
+}
+.icon-btn:hover,
+.icon-btn[aria-pressed='true'] {
+  opacity: 1;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@keyframes hint {
+  0% {
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+  45% {
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+  55% {
+    transform: scaleY(1);
+    transform-origin: bottom;
+  }
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}

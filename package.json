@@ -7,6 +7,7 @@
     "dev": "vite --port 5173 --host",
     "bake:poster": "node scripts/bake-earthrise-poster.mjs",
     "build:room": "node scripts/build-room.mjs",
+    "build:24th-hour": "node scripts/build-24th-hour.mjs",
     "prebuild": "npm run bake:poster",
     "build": "vite build",
     "preview": "vite preview"
