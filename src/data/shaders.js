@@ -11,7 +11,7 @@ const PIXEL_WIDTHS = { wide: [852, 1704, 2556], crop: [720, 1440] };
 
 const image = (slug, widths, name, alt) => {
   const at = (w) => `/projects/${slug}/${name}-${w}.webp`;
-  return { src: at(widths[1]), srcSet: widths.map((w) => `${at(w)} ${w}w`).join(', '), alt };
+  return { src: at(widths[1]), width: widths[1], srcSet: widths.map((w) => `${at(w)} ${w}w`).join(', '), alt };
 };
 
 function shader({ slug, title, summary, description, engine, main, second, film, looks, pixel = false }) {
