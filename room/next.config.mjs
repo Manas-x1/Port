@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// ROOM_EXPORT is set by the main site's `npm run build:room`, which serves /room/ and /bazaar/ from static files
+// ROOM_EXPORT is set by the main site's `npm run build:room`, which serves /room/, /bazaar/ and /computer/ from static files
 const exported = process.env.ROOM_EXPORT ? { output: 'export', trailingSlash: true } : {};
 
 export default {

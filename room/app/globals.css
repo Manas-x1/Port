@@ -9,7 +9,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 h1, h2 { font-family: var(--display), sans-serif; font-weight: 400; line-height: 1.04; text-wrap: balance; }
 
 .stage { position: fixed; inset: 0; overflow: hidden; background: var(--page); }
-.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 
 .title { position: absolute; left: clamp(20px, 3.4vw, 52px); bottom: clamp(20px, 4vh, 44px); pointer-events: none; transition: opacity .5s, transform .7s cubic-bezier(.2, .8, .2, 1), color .8s; color: var(--light); }
 .title h1 { font-size: clamp(34px, 4.3vw, 72px); letter-spacing: -.02em; }

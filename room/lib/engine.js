@@ -67,6 +67,8 @@ const paintShader = {
 //   pull:   { id, cloth }  something that can be dragged about
 //   solids: [{ inv, min, max, low }]  boxes the camera must not enter, each in its own axes (inv: world -> box);
 //     it may look over a low one but stays in front of the others
+//   a spot's focus may have `full`: the view fills the window (no description panel) and stays perfectly still,
+//     so something can be laid over it; drawing then pauses
 //   mirror: { hide, map, res }  wet ground: the scene is drawn upside down into `map` first
 export function createEngine(canvas, build, { fonts, reduced, onPick, onHover, onFrame, onMessy }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -101,9 +103,10 @@ export function createEngine(canvas, build, { fonts, reduced, onPick, onHover, o
   const quadScene = new THREE.Scene();
   quadScene.add(quad);
 
+  let settled = 0; // frames spent in a view where nothing moves
   let W = 1, Hp = 1, dpr = 1, raf = 0, dead = false, last = 0, time = 0;
   let focus = null, hover = null, night = 0, nightTo = 0, messy = false;
-  const cur = { target: new THREE.Vector3(), dir: new THREE.Vector3(), H: 14, fov: 20, ox: 0, oy: 0, lift: 0 };
+  const cur = { target: new THREE.Vector3(), dir: new THREE.Vector3(), H: 14, fov: 20, ox: 0, oy: 0, lift: 0, calm: 0 };
   let from = null, to = null, k = 1, dur = 1.5;
   const mouse = new THREE.Vector2(), soft = new THREE.Vector2(), orbit = new THREE.Vector2(), orbitTo = new THREE.Vector2();
   const day = new THREE.Color('#050507'), dark = new THREE.Color('#020205');
@@ -141,7 +144,7 @@ export function createEngine(canvas, build, { fonts, reduced, onPick, onHover, o
     out.target.lerpVectors(from.target, to.target, e);
     out.dir.lerpVectors(from.dir, to.dir, e).normalize();
     out.H = Math.exp(Math.log(from.H) + (Math.log(to.H) - Math.log(from.H)) * e);
-    for (const q of ['fov', 'ox', 'oy']) out[q] = from[q] + (to[q] - from[q]) * e;
+    for (const q of ['fov', 'ox', 'oy', 'calm']) out[q] = from[q] + ((to[q] || 0) - from[q]) * e;
     out.lift = mixLift(e);
   };
   // Flights rise over obstacles: lift is the height added mid-way, the smallest that clears everything
@@ -170,6 +173,7 @@ export function createEngine(canvas, build, { fonts, reduced, onPick, onHover, o
   // Where the camera wants to be, leaving room for the description panel
   const goal = () => {
     const f = focus ? { ...room.spots[focus].focus, fov: 32 } : HOME, wide = W > 820;
+    if (f.full) return { target: f.target.clone(), dir: f.dir.clone().normalize(), H: Math.max(f.h, (f.w * Hp) / W), fov: f.fov, ox: 0, oy: 0, calm: 1 };
     const pw = focus && wide ? Math.min(460, W * 0.42) : 0, ph = focus && !wide ? Hp * 0.54 : 0;
     const h = Math.max((f.h * Hp) / (Hp - ph), (f.w * Hp) / (W - pw)) * (focus ? 1.12 : 1);
     const dir = f.dir.clone().normalize();
@@ -192,7 +196,7 @@ export function createEngine(canvas, build, { fonts, reduced, onPick, onHover, o
   const snap = (g) => {
     cur.target.copy(g.target);
     cur.dir.copy(g.dir);
-    Object.assign(cur, { H: g.H, fov: g.fov, ox: g.ox, oy: g.oy, lift: 0 });
+    Object.assign(cur, { H: g.H, fov: g.fov, ox: g.ox, oy: g.oy, lift: 0, calm: g.calm || 0 });
   };
   const fly = (d) => {
     from = { ...cur, target: cur.target.clone(), dir: cur.dir.clone() };
@@ -218,6 +222,7 @@ export function createEngine(canvas, build, { fonts, reduced, onPick, onHover, o
     }
     U.px.value.set(1 / w, 1 / h);
     U.line.value = Math.max(0.8, dpr * 0.85);
+    settled = 0;
     if (k < 1) { to = goal(); route(); }
     else snap(goal());
   }
@@ -231,10 +236,10 @@ export function createEngine(canvas, build, { fonts, reduced, onPick, onHover, o
     }
     soft.lerp(mouse, Math.min(1, dt * 4));
     orbit.lerp(orbitTo, Math.min(1, dt * 7));
-    const sway = reduced ? 0 : 0.05;
-    dir.copy(cur.dir).applyAxisAngle(up, -soft.x * sway + orbit.x);
+    const sway = reduced ? 0 : 0.05 * (1 - cur.calm);
+    dir.copy(cur.dir).applyAxisAngle(up, -soft.x * sway + orbit.x * (1 - cur.calm));
     side.crossVectors(up, dir).normalize();
-    dir.applyAxisAngle(side, -soft.y * sway * 0.6 + orbit.y);
+    dir.applyAxisAngle(side, -soft.y * sway * 0.6 + orbit.y * (1 - cur.calm));
     const dist = range(cur);
     cam.position.copy(cur.target).addScaledVector(dir, dist);
     cam.position.y += cur.lift;
@@ -344,6 +349,8 @@ export function createEngine(canvas, build, { fonts, reduced, onPick, onHover, o
       moved = null;
     }
     room.update(time, dt, { ...flags, hover, focus, flying: k < 1, night, still: reduced, pxScale: (Hp * dpr) / 2 / Math.tan((cam.fov * Math.PI) / 360) });
+    settled = cur.calm === 1 && k >= 1 ? settled + 1 : 0;
+    if (settled > 20) return;
     if (pull && pull.cloth.messy !== messy) onMessy((messy = pull.cloth.messy));
     U.bg.value.copy(day).lerp(dark, night);
 
@@ -376,7 +383,7 @@ export function createEngine(canvas, build, { fonts, reduced, onPick, onHover, o
       p3.copy(room.spots[id].dot).project(cam);
       dots[id] = [((p3.x + 1) / 2) * W, ((1 - p3.y) / 2) * Hp];
     }
-    onFrame(dots);
+    onFrame(dots, cam, W, Hp, settled > 0);
   }
 
   const ro = new ResizeObserver(resize);

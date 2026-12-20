@@ -945,6 +945,19 @@ export const projects = [
       { src: '/projects/night-bazaar/clips/03-tv-shop.mp4', poster: '/projects/night-bazaar/clips/03-tv-shop.webp', caption: 'The TV shop' },
     ],
   },
+  {
+    slug: 'old-computer',
+    title: 'The Old Computer',
+    group: 'Web',
+    category: 'Interactive 3D Website',
+    live: '/computer/index.html',
+    thumbnail: '/projects/old-computer/thumbnail.webp',
+    clips: [
+      { src: '/projects/old-computer/clips/01-sit-down.mp4', poster: '/projects/old-computer/clips/01-sit-down.webp', caption: 'Sit down' },
+      { src: '/projects/old-computer/clips/02-paint.mp4', poster: '/projects/old-computer/clips/02-paint.webp', caption: 'Paint' },
+      { src: '/projects/old-computer/clips/03-auto-rush.mp4', poster: '/projects/old-computer/clips/03-auto-rush.webp', caption: 'Auto Rush' },
+    ],
+  },
   // Built from 24th-hour/ by `npm run build:24th-hour`; it has an archive group of its own.
   {
     slug: 'the-24th-hour',

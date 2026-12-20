@@ -57,9 +57,9 @@ export default function ArchiveSection() {
       <div className="grid-12">
         {/* Desktop: sticky index */}
         <aside className="hidden lg:block lg:col-span-3">
-          <nav aria-label="Archive index" className="sticky top-28 rule-t pt-4">
+          <nav aria-label="Archive index" className="sticky top-28 [@media(max-height:780px)]:top-20 rule-t pt-4">
             {SECTIONS.map((g) => (
-              <div key={g.id} className="mb-[clamp(8px,2vh,32px)]">
+              <div key={g.id} className="mb-[clamp(8px,2vh,32px)] [@media(max-height:780px)]:mb-1.5">
                 <button
                   type="button"
                   onClick={() => scrollToId(g.id)}
@@ -69,7 +69,7 @@ export default function ArchiveSection() {
                 >
                   {g.name}
                 </button>
-                <ul className="list-none m-0 mt-[clamp(4px,1.2vh,12px)] p-0">
+                <ul className="list-none m-0 mt-[clamp(4px,1.2vh,12px)] [@media(max-height:780px)]:mt-0.5 p-0">
                   {g.items.map(({ p, i }) => {
                     const on = activeItem === p.slug;
                     return (
