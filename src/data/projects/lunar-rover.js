@@ -16,6 +16,25 @@ export default {
   tile: { from: '/projects/lunar-rover/front-2400.webp', ratio: 16 / 9 },
   cover: still('front', 16 / 9, 'A white six-wheeled rover with a glass nose and lit headlamps on the Moon'),
   facts: [['Software', 'Blender'], ['Render engine', 'Cycles'], ['Size of the model', '327,252 triangles'], ['Rig', '101 bones, 3 animations']],
+  // Angles in degrees round the rover and up from the ground, distances in metres. The front is at 90
+  model: {
+    title: 'Take it for a drive',
+    file: '/models/lunar-rover.glb',
+    small: '/models/lunar-rover-small.glb',
+    poster: { ...still('model', 16 / 9, 'The lunar rover standing on the Moon'), tall: '/projects/lunar-rover/model-tall.webp' },
+    sun: [0.5, 0.62, 0.62],
+    radius: 6.5,
+    openAt: 8.2,
+    speed: 3.6, // metres a second
+    chase: { az: -58, el: 15, far: 15, at: [0.4, 1.3, 0] },
+    views: [
+      { name: 'Whole rover', az: 52, el: 9, far: 14.6, at: [0, 1.5, 0] },
+      { name: 'Cabin', az: 66, el: 8, far: 8.2, at: [2.4, 1.9, 0] },
+      { name: 'Suspension', az: 14, el: 3, far: 10.5, at: [0, 1, 0.6] },
+      { name: 'Back', az: -48, el: 11, far: 13, at: [-1, 1.4, 0] },
+      { name: 'From above', az: 20, el: 58, far: 15.5, at: [0, 1.2, 0] },
+    ],
+  },
   pieces: [
     {
       title: 'The glass nose',

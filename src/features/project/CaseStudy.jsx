@@ -1,7 +1,7 @@
 /**
  * CaseStudy.jsx — a project's page. Every part draws only when the project has it:
  *
- *   cover, overview (note, description, facts), scenes, film, research, shader, pieces, stills, shots,
+ *   cover, overview (note, description, facts), 3D model, scenes, film, research, shader, pieces, stills, shots,
  *   credits, and the next project
  */
 import React from 'react';
@@ -13,6 +13,7 @@ import Compare from './Compare';
 import Cover from './Cover';
 import { Film, SceneList } from './Film';
 import { Rows, Shots, Stills } from './Gallery';
+import Model from './Model';
 import Research from './Research';
 import Section from './Section';
 import ShaderSections from './ShaderSections';
@@ -95,12 +96,14 @@ function NextProject({ slug }) {
 }
 
 export default function CaseStudy({ project }) {
-  const { slug, title, episodes, scenes, film, research, shader, pieces, stills, clips, rights, studio, pixel } = project;
+  const { slug, title, model, episodes, scenes, film, research, shader, pieces, stills, clips, rights, studio, pixel } = project;
   const vertical = film?.aspect === '9/16';
   return (
     <>
       <Cover project={project} />
       <Overview project={project} />
+
+      {model && <Section title={model.title} aside="Drag to turn it"><Model model={model} title={title} accent={project.accent} /></Section>}
 
       {episodes?.length > 0 && (
         <Section title="Episodes" aside="Scenes play with sound">

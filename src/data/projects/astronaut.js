@@ -18,6 +18,23 @@ export default {
   tile: { from: '/projects/astronaut/hero-1800.webp', ratio: 4 / 5 },
   cover: still('hero', 4 / 5, 'An astronaut in a white suit with a gold visor standing on the Moon in hard sunlight', undefined, [800, 1600, 1800]),
   facts: [['Software', 'Blender'], ['Render engine', 'Cycles'], ['Made for', 'Hollow, a short film']],
+  // Angles in degrees round the astronaut and up from the ground, distances in metres. The front is at 0
+  model: {
+    title: 'Walk around it',
+    file: '/models/astronaut.glb',
+    small: '/models/astronaut-small.glb',
+    poster: { ...still('model', 16 / 9, 'The astronaut standing on the Moon'), tall: '/projects/astronaut/model-tall.webp' },
+    sun: [-0.62, 0.52, 0.6],
+    radius: 1.8,
+    bones: '/models/astronaut-bones.json',
+    views: [
+      { name: 'Whole suit', az: -28, el: 5, far: 4.5, at: [0, 0.98, 0] },
+      { name: 'Visor', az: 24, el: 4, far: 1.5, at: [0, 1.7, 0] },
+      { name: 'Chest unit', az: -14, el: 5, far: 1.7, at: [0, 1.32, 0.05] },
+      { name: 'Gravity meter', az: 62, el: 26, far: 1, at: [0.4, 0.98, 0.03] },
+      { name: 'Life-support pack', az: 150, el: 12, far: 2.4, at: [0, 1.4, -0.25] },
+    ],
+  },
   pieces: [
     {
       title: 'All round',

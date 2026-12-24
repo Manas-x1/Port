@@ -143,6 +143,23 @@
   .frame > img, .frame > video { width: 100%; height: 100%; object-fit: cover; }
   .pixelated { image-rendering: pixelated; }
 
+  /* ── A 3D model (Model.jsx): its picture lies on top until the model is ready to be turned ── */
+  .model-frame { aspect-ratio: 16 / 9; max-height: 86svh; width: 100%; background: #000; }
+  @media (max-width: 639px) { .model-frame { aspect-ratio: 4 / 5; } }
+  .model-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; outline-offset: -4px; }
+  .model-frame canvas[data-held] { cursor: grabbing; }
+  .model-frame picture { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.6s; }
+  .model-frame img { width: 100%; height: 100%; object-fit: cover; }
+  .model-frame[data-ready] picture { opacity: 0; }
+  .drive-pad { position: absolute; inset: auto 0 0; display: flex; align-items: end; justify-content: space-between; padding: 18px; pointer-events: none; }
+  .drive-key {
+    display: grid; place-items: center; width: 60px; height: 60px; border-radius: 99px; pointer-events: auto; touch-action: none; user-select: none; -webkit-touch-callout: none;
+    color: var(--color-bone); background: rgb(0 0 0 / 0.6); border: 1px solid rgb(242 239 233 / 0.35); transition: background 0.12s, color 0.12s;
+  }
+  .drive-key:active { background: var(--color-bone); color: #000; }
+  .drive-hint { padding: 7px 14px; border-radius: 99px; background: rgb(0 0 0 / 0.6); font-size: 14px; }
+  @media (max-width: 639px), (pointer: coarse) { .drive-hint { display: none; } }
+
   /* Pictures side by side share one height: each takes width in proportion to its shape (--r) */
   .media-row { display: flex; flex-wrap: wrap; gap: var(--gap); }
   .media-row > * { flex: var(--r, 1) 1 0%; min-width: 0; }

@@ -20,6 +20,7 @@ src/data/        the content. projects/<slug>.js is one project; archive.js plac
 src/pages/       one file per kind of page, thin
 src/features/    title-card, hero, about, archive, project, contact: each with everything only it uses
 src/layout/      navigation, footer
+public/models/   light copies of the Blender models for the 3D viewer (features/project/Model.jsx)
 src/ui/          pieces used in more than one place (Lockup, FitLine, Dialog, Lightbox, videos, icons)
 src/router/      small router: routes.js loads a page's code and data, router.jsx moves between pages
 src/styles/      index.css: colours, type, spacing and motion in one place
@@ -50,7 +51,7 @@ Run the map again after moving or renaming files.
 ## Rules that keep it fast
 
 - The first HTML has the whole page. Anything that needs the browser (time, screen size, storage) waits for an effect, or React rebuilds the page.
-- WebGL effects load on their own, after the page is quiet, and stop off screen. Not on phones, except the title card and the portrait on /about.
+- WebGL effects load on their own, after the page is quiet, and stop off screen. Not on phones, except the title card, the portrait on /about, and the project models (`model` in a project's data), which a phone loads only when asked.
 - Move things with `transform` and `opacity` in CSS. No scroll listeners: use `useInView` or scroll-driven CSS.
 - Pictures below the fold are `loading="lazy"` with a fixed shape, so nothing jumps.
 - Respect `prefers-reduced-motion`.
