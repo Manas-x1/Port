@@ -9,9 +9,11 @@ import kaliyaDaman from './kaliya-daman.js';
 import shivMahapuran from './shiv-mahapuran.js';
 import ramayan from './ramayan.js';
 import hanumanChalisa from './hanuman-chalisa-ar-book.js';
+import hollow from './hollow.js';
+import astronaut from './astronaut.js';
+import lunarRover from './lunar-rover.js';
 import ebb from './ebb.js';
 import phoneBooth from './phone-booth.js';
-import rakshasa from './rakshasa.js';
 import sunlitSigns from './sunlit-signs.js';
 import paperCraft from './paper-craft-shader.js';
 import stainedGlass from './stained-glass-shader.js';
@@ -41,7 +43,9 @@ import theLastWind from './the-last-wind.js';
 export const projects = [
   kaliyaDaman, shivMahapuran, ramayan,
   hanumanChalisa,
-  ebb, phoneBooth, rakshasa, sunlitSigns,
+  hollow,
+  astronaut, lunarRover,
+  ebb, phoneBooth, sunlitSigns,
   paperCraft, stainedGlass, paintedStrokes, stopMotionClay, watercolor,
   cel, inkEngraving, pixelArt, knittedWool, gouachePaint, risoPrint,
   liquidOrbs, neonTunnel, waveGrid,

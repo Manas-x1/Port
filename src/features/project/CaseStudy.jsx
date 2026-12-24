@@ -77,15 +77,17 @@ function NextProject({ slug }) {
   const here = catalog.findIndex((p) => p.slug === slug);
   const next = ready.find((p) => catalog.indexOf(p) > here) ?? ready[0];
   return (
-    <section aria-label="Next project">
+    <section aria-label="Next project" data-cover="">
       <ProjectLink project={next} className="group block relative overflow-hidden" style={{ '--accent': next.accent }}>
         <span data-art={next.slug} className="frame block h-[78svh] min-h-[440px]">
           <img src={next.art.src} srcSet={next.art.srcSet} sizes="(max-width: 639px) 120vw, 100vw" alt="" loading="lazy" decoding="async" className={next.pixel ? 'pixelated' : ''} />
         </span>
-        <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_top,#000_4%,rgb(0_0_0/0.6)_38%,transparent_70%)]" />
-        <span className="shell absolute inset-x-0 bottom-0 pb-8 sm:pb-10">
-          <span className="t-voice lockup-voice text-fog !text-[clamp(30px,4.4vw,68px)] group-hover:text-accent transition-colors duration-300">Next, </span>
-          <FitLine text={next.title} rise={false} max="min(11vw, 26svh)" />
+        <span data-words="" className="absolute inset-0">
+          <span data-shade="" aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_top,#000_4%,rgb(0_0_0/0.6)_38%,transparent_70%)]" />
+          <span className="shell absolute inset-x-0 bottom-0 pb-8 sm:pb-10">
+            <span className="t-voice lockup-voice text-fog !text-[clamp(30px,4.4vw,68px)] group-hover:text-accent transition-colors duration-300">Next, </span>
+            <FitLine text={next.title} rise={false} max="min(11vw, 26svh)" />
+          </span>
         </span>
       </ProjectLink>
     </section>

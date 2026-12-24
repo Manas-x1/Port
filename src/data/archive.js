@@ -9,7 +9,9 @@ export const ARCHIVE = [
     id: '3d',
     name: '3D',
     parts: [
-      { name: 'Scenes', rows: [['ebb'], ['phone-booth', 'rakshasa', 'sunlit-signs']] },
+      { name: 'Blender films', rows: [['hollow']] },
+      { name: 'Models made in Blender', rows: [['astronaut', 'lunar-rover']] },
+      { name: 'Scenes', rows: [['ebb'], ['phone-booth', 'sunlit-signs']] },
       {
         name: 'Shaders',
         rows: [

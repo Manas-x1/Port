@@ -19,7 +19,7 @@ Live at https://manasxz.qzz.io, served by a Cloudflare Worker that builds the `m
 src/data/        the content. projects/<slug>.js is one project; archive.js places it on the wall
 src/pages/       one file per kind of page, thin
 src/features/    title-card, hero, about, archive, project, contact: each with everything only it uses
-src/layout/      navigation, menu, footer
+src/layout/      navigation, footer
 src/ui/          pieces used in more than one place (Lockup, FitLine, Dialog, Lightbox, videos, icons)
 src/router/      small router: routes.js loads a page's code and data, router.jsx moves between pages
 src/styles/      index.css: colours, type, spacing and motion in one place
@@ -59,6 +59,7 @@ Run the map again after moving or renaming files.
 
 - The signature is one lockup: a quiet Instrument Serif italic line over a heavy uppercase Outfit name. Everything around it stays plain.
 - Pictures are shown bright, with words under them rather than on top. Each project page takes its `accent` from its own picture.
+- Buttons and the archive bar are pills; pictures keep square corners.
 - Sentence case. No numbering, small capital labels or fade-ups on every section.
 - Copy is short and true: no invented clients, awards or numbers.
 

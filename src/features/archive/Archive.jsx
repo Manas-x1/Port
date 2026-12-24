@@ -1,13 +1,16 @@
 /**
  * Archive.jsx — every project on one wall, in the groups and rows of data/archive.js.
- * A bar of group names follows the scroll: it docks between the logo and the menu on large screens,
- * and under them on phones.
+ * A bar of group names follows the scroll: it docks at the top of the screen, beside the name on large
+ * screens and over it on phones.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import catalog from 'virtual:catalog';
 import { ARCHIVE } from '../../data/archive';
 import { scrollTo } from '../../router/router';
 import { TextTile, Tile } from './Tile';
+
+// The build writes this page without a browser, where layout effects only print a warning
+const useLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 const bySlug = Object.fromEntries(catalog.map((p) => [p.slug, p]));
 const count = (g) => g.parts.reduce((n, part) => n + part.rows.flat().length, 0);
@@ -32,8 +35,27 @@ function Row({ slugs }) {
   );
 }
 
-function GroupBar({ active }) {
+function GroupBar({ active, onPick }) {
   const bar = useRef(null);
+  const [hovered, setHovered] = useState(null);
+  const [pill, setPill] = useState(null);
+  const target = hovered ?? active;
+
+  // The pill is a light copy of the whole bar, cut down to one name. Moving the cut slides it along,
+  // and the letters change colour exactly where its edge passes
+  useLayout(() => {
+    const el = bar.current;
+    const place = () => {
+      const item = el.querySelector(`[data-to="${target}"]`);
+      setPill({ left: item.offsetLeft, right: item.offsetParent.offsetWidth - item.offsetLeft - item.offsetWidth });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    document.fonts?.ready.then(place);
+    return () => ro.disconnect();
+  }, [target]);
+
   // Keep the current name in view inside the bar on narrow screens
   useEffect(() => {
     const el = bar.current;
@@ -42,26 +64,36 @@ function GroupBar({ active }) {
   }, [active]);
 
   return (
-    <nav
-      ref={bar}
-      aria-label="Archive groups"
-      className="group-bar sticky z-[45] xl:z-[51] top-[60px] sm:top-[68px] xl:top-3 flex overflow-x-auto bg-black -mx-[var(--gutter)] px-[calc(var(--gutter)-12px)] xl:w-max xl:mx-auto xl:px-0 mb-10 sm:mb-14"
-    >
-      {ARCHIVE.map((g) => (
-        <a
-          key={g.id}
-          href={`#${g.id}`}
-          aria-current={active === g.id ? 'true' : undefined}
-          onClick={(e) => {
-            e.preventDefault();
-            const top = document.getElementById(g.id).getBoundingClientRect().top + window.scrollY;
-            scrollTo(top - 130, { smooth: true });
-          }}
-          className={`relative inline-flex items-center min-h-12 px-3 t-label whitespace-nowrap transition-colors duration-200 focus-visible:-outline-offset-4 ${active === g.id ? 'text-bone' : 'text-steel hover:text-bone'}`}
-        >
-          {g.name}
-        </a>
-      ))}
+    <nav aria-label="Archive groups" onPointerLeave={() => setHovered(null)} className="group-dock">
+      <div className="group-bar">
+        <div ref={bar} className="group-scroll">
+          <div className="group-names">
+            {ARCHIVE.map((g) => (
+              <a
+                key={g.id}
+                href={`#${g.id}`}
+                data-to={g.id}
+                aria-current={active === g.id ? 'true' : undefined}
+                onPointerEnter={(e) => e.pointerType === 'mouse' && setHovered(g.id)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onPick(g.id);
+                  const top = document.getElementById(g.id).getBoundingClientRect().top + window.scrollY;
+                  scrollTo(top - 110, { smooth: true });
+                }}
+                className={`group-name focus-visible:-outline-offset-4 ${active === g.id ? 'text-bone' : 'text-fog'}`}
+              >
+                {g.name}
+              </a>
+            ))}
+            {pill && (
+              <div aria-hidden="true" className="group-pill" style={{ clipPath: `inset(0 ${pill.right}px 0 ${pill.left}px round 99px)` }}>
+                {ARCHIVE.map((g) => <span key={g.id} className="group-name">{g.name}</span>)}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </nav>
   );
 }
@@ -69,11 +101,16 @@ function GroupBar({ active }) {
 export default function Archive() {
   const [active, setActive] = useState(ARCHIVE[0].id);
   const wall = useRef(null);
+  const picked = useRef(0);
 
   // The group crossing the upper middle of the screen is the current one
   useEffect(() => {
     const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
+      (entries) => {
+        // On the way to a name that was just pressed, the pill does not stop at the groups in between
+        if (Date.now() < picked.current) return;
+        entries.forEach((e) => e.isIntersecting && setActive(e.target.id));
+      },
       { rootMargin: '-35% 0px -60% 0px' }
     );
     wall.current.querySelectorAll('[data-group]').forEach((el) => io.observe(el));
@@ -82,7 +119,7 @@ export default function Archive() {
 
   return (
     <div ref={wall} className="shell">
-      <GroupBar active={active} />
+      <GroupBar active={active} onPick={(id) => { picked.current = Date.now() + 1400; setActive(id); }} />
       <div className="space-y-24 sm:space-y-36">
         {ARCHIVE.map((g) => (
           <section key={g.id} id={g.id} data-group="" aria-labelledby={`${g.id}-name`}>

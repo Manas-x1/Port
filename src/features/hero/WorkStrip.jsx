@@ -5,9 +5,9 @@ import ProjectLink from '../../ui/ProjectLink';
 import useInView from '../../hooks/useInView';
 
 const PICKS = [
-  'ebb', 'kaliya-daman', 'paper-craft-shader', 'night-bazaar', 'phone-booth', 'shiv-mahapuran', 'painted-strokes-shader',
-  'the-24th-hour', 'watercolor-shader', 'sunlit-signs', 'ramayan', 'stop-motion-clay-shader', 'the-last-wind',
-  'neon-tunnel', 'old-computer', 'stained-glass-shader', 'rakshasa',
+  'ebb', 'hollow', 'kaliya-daman', 'paper-craft-shader', 'night-bazaar', 'phone-booth', 'shiv-mahapuran', 'painted-strokes-shader',
+  'the-24th-hour', 'watercolor-shader', 'sunlit-signs', 'ramayan', 'stop-motion-clay-shader', 'the-last-wind', 'lunar-rover',
+  'neon-tunnel', 'old-computer', 'stained-glass-shader', 'astronaut',
 ].map((slug) => catalog.find((p) => p.slug === slug)).filter(Boolean);
 
 const Row = ({ copy = false }) => (

@@ -3,8 +3,9 @@
  * Upright pictures stand at the right on large screens, with the title running over them. Film projects
  * run through their shots once the page has settled.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { travelling } from '../../router/router';
+import { useArrived } from '../../router/travel';
 import FitLine from '../../ui/FitLine';
 import SilentVideo from '../../ui/SilentVideo';
 import useIdle from '../../hooks/useIdle';
@@ -38,15 +39,16 @@ function Shots({ clips }) {
   const [ref, inView] = useInView({ rootMargin: '0px', initial: true });
   const reduceMotion = useReducedMotion();
   const idle = useIdle();
-  return <div ref={ref} className="absolute inset-0">{idle && !reduceMotion && <Slideshow clips={clips} active={inView} />}</div>;
+  const arrived = useArrived();
+  return <div ref={ref} className="absolute inset-0">{idle && arrived && !reduceMotion && <Slideshow clips={clips} active={inView} />}</div>;
 }
 
 export default function Cover({ project }) {
   const { slug, title, category, cover, heroSlideshow, clips, thumbnail } = project;
   const upright = cover?.ratio < 1.2;
   const words = title.split(' ');
-  const [loops, setLoops] = useState(false);
-  useEffect(() => setLoops(Boolean(cover?.loop)), [cover]);
+  const arrived = useArrived();
+  const loops = arrived && Boolean(cover?.loop);
 
   // Upright pictures keep their own shape on phones and tablets, with the title starting over their lower edge
   const height = !thumbnail ? 'min-h-[60svh] pt-40' : upright ? 'lg:h-svh lg:min-h-[560px]' : 'h-svh min-h-[560px]';
@@ -55,7 +57,7 @@ export default function Cover({ project }) {
     : '!absolute inset-0';
 
   return (
-    <header className={`relative w-full flex flex-col justify-end overflow-hidden ${height}`}>
+    <header data-cover="" className={`relative w-full flex flex-col justify-end overflow-hidden ${height}`}>
       {thumbnail && (
           <div data-art={slug} className={`frame ${place}`} style={{ '--shape': cover?.ratio }}>
             <Picture project={project} />
@@ -63,9 +65,9 @@ export default function Cover({ project }) {
             {heroSlideshow && <Shots clips={clips} />}
           </div>
       )}
-      <div className={`relative pointer-events-none ${upright ? 'max-lg:-mt-24' : ''}`}>
+      <div data-words="" className={`relative pointer-events-none ${upright ? 'max-lg:-mt-24' : ''}`}>
         {/* The shade belongs to the title, so it is only ever as tall as the words need */}
-        {thumbnail && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 -top-32 sm:-top-44 bg-[linear-gradient(transparent,rgb(0_0_0/0.72)_8rem,#000_97%)]" />}
+        {thumbnail && <span data-shade="" aria-hidden="true" className="absolute inset-x-0 bottom-0 -top-32 sm:-top-44 bg-[linear-gradient(transparent,rgb(0_0_0/0.72)_8rem,#000_97%)]" />}
         <div className="shell relative pb-8 sm:pb-10">
           <p className="t-voice fade-in lockup-voice text-accent !text-[clamp(27px,4vw,60px)]">{category}</p>
           <h1 aria-label={title}>

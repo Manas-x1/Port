@@ -60,7 +60,7 @@
     -moz-osx-font-smoothing: grayscale;
   }
   #root { overflow-x: clip; }
-  /* A dialog (menu, contact, viewer) or the opening card holds the page still behind it */
+  /* A dialog (contact, viewer) or the opening card holds the page still behind it */
   html:has(dialog[open]), html.carded { overflow: hidden; }
 
   h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
@@ -122,6 +122,7 @@
     padding: 0 26px;
     font: 500 16px/1 var(--font-sans);
     border: 1px solid transparent;
+    border-radius: 99px;
     white-space: nowrap;
     user-select: none;
     transition: background-color 0.25s, color 0.25s, border-color 0.25s, scale 0.25s var(--ease-film);
@@ -161,8 +162,46 @@
   .card-title { transition: color 0.25s; }
 
   /* ── Archive group bar ── */
-  .group-bar { scrollbar-width: none; overscroll-behavior-x: contain; }
-  .group-bar::-webkit-scrollbar { display: none; }
+  /* On phones and tablets it takes the top of the screen while the archive scrolls by, over the logo, with
+     its own black backing. Large screens have room for it beside the name, so it needs none */
+  .group-dock {
+    position: sticky;
+    top: 0;
+    z-index: 51;
+    margin: 0 calc(var(--gutter) * -1) 24px;
+    padding: 10px var(--gutter) 20px;
+    background: linear-gradient(#000 calc(100% - 20px), transparent);
+    pointer-events: none;
+  }
+  @media (min-width: 640px) { .group-dock { margin-bottom: 36px; } }
+  @media (min-width: 1280px) { .group-dock { top: 14px; width: max-content; margin: 0 auto 56px; padding: 0; background: none; } }
+  .group-bar {
+    width: max-content;
+    max-width: 100%;
+    margin: 0 auto;
+    overflow: hidden;
+    border: 1px solid rgb(242 239 233 / 0.24);
+    border-radius: 99px;
+    background: #000;
+    pointer-events: auto;
+  }
+  .group-scroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  /* Names fade out at an end only while there is more to scroll to on that side */
+  @supports (animation-timeline: scroll()) {
+    .group-scroll {
+      mask-image: linear-gradient(90deg, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+      animation: fade-start 1s linear both, fade-end 1s linear both; /* the minifier turns a missing length into 0s, which would end them at once */
+      animation-timeline: scroll(self x);
+      animation-range: 0 40px, calc(100% - 40px) 100%;
+    }
+    @keyframes fade-start { from { --fade-start: 0px; } to { --fade-start: 44px; } }
+    @keyframes fade-end { from { --fade-end: 44px; } to { --fade-end: 0px; } }
+  }
+  .group-names { position: relative; display: flex; width: max-content; margin: 3px; }
+  .group-name { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 99px; font: 500 15px/1 var(--font-sans); white-space: nowrap; transition: color 0.25s; }
+  .group-pill { position: absolute; inset: 0; display: flex; pointer-events: none; background: var(--color-bone); color: #000; transition: clip-path 0.5s var(--ease-film); }
+  @media (pointer: coarse) { .group-name { min-height: 44px; } }
+  .group-scroll::-webkit-scrollbar { display: none; }
 
   /* ── Before/after: an invisible range input over the whole frame ── */
   .compare-range {
@@ -198,8 +237,6 @@
   .layer[open] { opacity: 1; }
   @starting-style { .layer[open] { opacity: 0; } }
   .layer::backdrop { background: transparent; }
-  .layer-rise > * { transition: translate 0.7s var(--ease-film); }
-  @starting-style { .layer[open] .layer-rise > * { translate: 0 60%; } }
 }
 
 /* ── Movement ─────────────────────────────────────────────────────────────── */
@@ -227,13 +264,32 @@ html.carded main :is(.rise > *, .fade-in) { animation-play-state: paused; }
   }
 }
 
-/* Changing page: the clicked picture travels, the rest cross-fades */
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.32s; }
-::view-transition-group(art) { animation-duration: 0.62s; animation-timing-function: cubic-bezier(0.2, 0.9, 0.2, 1); z-index: 1; }
-::view-transition-old(art), ::view-transition-new(art) { width: 100%; height: 100%; object-fit: cover; }
-::view-transition-image-pair(art) { overflow: clip; }
+/* Changing page (router/travel.js): the old page leaves, then the new one comes in. The travelling picture
+   lies over both, and under the words, the archive bar and the navigation */
+::view-transition { pointer-events: none; }
+::view-transition-old(root) { animation-duration: 0.2s; animation-timing-function: ease-out; }
+::view-transition-new(root) { animation-duration: 0.34s; animation-delay: 0.08s; animation-timing-function: ease-out; }
+
+::view-transition-group(art) { z-index: 1; animation: none; transform-origin: 0 0; overflow: clip; }
+::view-transition-image-pair(art) { isolation: isolate; }
+::view-transition-old(art), ::view-transition-new(art) { animation: none; mix-blend-mode: plus-lighter; width: 100%; height: 100%; object-fit: fill; }
+
+::view-transition-group(shade-out), ::view-transition-group(shade-in) { z-index: 2; transform-origin: 0 0; }
+::view-transition-group(words-out), ::view-transition-group(words-in) { z-index: 3; }
+::view-transition-old(words-out) { animation-duration: 0.16s; }
+::view-transition-new(words-in) { animation-duration: 0.3s; animation-delay: 0.04s; }
+
+.group-dock { view-transition-name: group-dock; }
+::view-transition-group(group-dock) { z-index: 6; }
+::view-transition-old(group-dock) { animation-duration: 0.16s; }
+
+/* On every page and always the same, so they simply stay */
+.nav-shade { view-transition-name: nav-shade; }
 .site-nav { view-transition-name: site-nav; }
-::view-transition-group(site-nav) { z-index: 2; }
+::view-transition-group(nav-shade) { z-index: 4; }
+::view-transition-group(site-nav) { z-index: 5; }
+::view-transition-old(nav-shade), ::view-transition-old(site-nav) { display: none; }
+::view-transition-new(nav-shade), ::view-transition-new(site-nav) { animation: none; }
 
 /* A page that is taking its time shows a thin line at the top */
 html[data-loading]::after {
@@ -278,3 +334,7 @@ html.carded .title-card { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop { animation: none !important; transition-duration: 0.01ms !important; }
 }
+
+/* Lengths the archive bar's edge fades can animate */
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }

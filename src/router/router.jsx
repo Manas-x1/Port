@@ -2,14 +2,14 @@
  * router.jsx — the site's own small router.
  *
  *   - A link's page starts loading on hover, focus or touch, so the click itself has nothing to wait for
- *   - Pages change with a view transition where the browser has them: the picture that was clicked grows
- *     into the title card of its project, and shrinks back into its place on the way back
+ *   - Pages change with a view transition where the browser has them (travel.js)
  *   - New pages open at the top; Back and Forward return to where the visitor was
  */
 import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SHARE_IMAGE, SITE } from '../data/pageMeta';
 import { cleanPath, loadRoute } from './routes';
+import { travel } from './travel';
 
 const RouteContext = createContext(null);
 export const useRoute = () => useContext(RouteContext);
@@ -85,22 +85,7 @@ async function change(route, { y = 0, from }) {
   const leaving = from?.querySelector?.('[data-art]') ?? findArt(slug);
   const src = leaving?.querySelector('img')?.currentSrc;
   Object.assign(travelling, { slug, src });
-  if (leaving) leaving.style.viewTransitionName = 'art';
-
-  let arriving;
-  const transition = document.startViewTransition(async () => {
-    swap();
-    arriving = findArt(slug);
-    if (arriving) {
-      arriving.style.viewTransitionName = 'art';
-      const img = arriving.querySelector('img');
-      // Give the picture a moment to be ready, but never hold the page for it
-      if (img && !img.complete) await Promise.race([img.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 120))]);
-    }
-  });
-  transition.ready.catch(() => {});
-  transition.finished.catch(() => {}).finally(() => arriving?.style.removeProperty('view-transition-name'));
-  return transition.updateCallbackDone.catch(() => {});
+  return travel({ leaving, find: () => findArt(slug), swap });
 }
 
 async function go(path, options) {
