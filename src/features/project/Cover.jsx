@@ -63,15 +63,17 @@ export default function Cover({ project }) {
             {heroSlideshow && <Shots clips={clips} />}
           </div>
       )}
-      <div className={`shell relative pb-8 sm:pb-10 pointer-events-none ${upright ? 'max-lg:-mt-24' : ''}`}>
+      <div className={`relative pointer-events-none ${upright ? 'max-lg:-mt-24' : ''}`}>
         {/* The shade belongs to the title, so it is only ever as tall as the words need */}
         {thumbnail && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 -top-32 sm:-top-44 bg-[linear-gradient(transparent,rgb(0_0_0/0.72)_8rem,#000_97%)]" />}
-        <p className="relative t-voice fade-in lockup-voice text-accent !text-[clamp(27px,4vw,60px)]">{category}</p>
-        <h1 aria-label={title} className="relative">
-          <span className="hidden sm:block" aria-hidden="true"><FitLine text={title} i={1} max="46svh" /></span>
-          {/* Phones: a line per word */}
-          <span className="sm:hidden" aria-hidden="true">{words.map((w, i) => <FitLine key={i} text={w} i={i + 1} max={`${Math.round(44 / words.length)}svh`} />)}</span>
-        </h1>
+        <div className="shell relative pb-8 sm:pb-10">
+          <p className="t-voice fade-in lockup-voice text-accent !text-[clamp(27px,4vw,60px)]">{category}</p>
+          <h1 aria-label={title}>
+            <span className="hidden sm:block" aria-hidden="true"><FitLine text={title} i={1} max="46svh" /></span>
+            {/* Phones: a line per word */}
+            <span className="sm:hidden" aria-hidden="true">{words.map((w, i) => <FitLine key={i} text={w} i={i + 1} max={`${Math.round(44 / words.length)}svh`} />)}</span>
+          </h1>
+        </div>
       </div>
     </header>
   );
