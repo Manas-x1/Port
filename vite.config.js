@@ -32,6 +32,8 @@ function catalog() {
 }
 
 export default defineConfig(({ isSsrBuild }) => ({
+  // The 3D models' unpacker finds its files next to itself, so the dev server must not bundle it
+  optimizeDeps: { exclude: ['three/addons/loaders/DRACOLoader.js'], include: ['three', 'three/addons/loaders/GLTFLoader.js'] },
   plugins: [catalog(), react(), tailwindcss()],
   // The title card's worker is an ES module
   worker: { format: 'es' },
