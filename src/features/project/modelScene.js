@@ -2,29 +2,33 @@
  * modelScene.js — a model standing on the Moon, drawn with three.js. Model.jsx loads this file only when a
  * model is about to be shown.
  *
- * It draws only while something moves: a drag, a camera move, the rover on its wheels or one of the model's clips.
- * moon.js is the ground, roverRig.js the suspension and steering, skeleton.js the view with bones.
+ * It draws only while something moves: a drag, a camera move, the rover or a character playing a clip.
+ * moon.js is the ground (beach.js dresses it for EBB), roverRig.js the rover, walker.js a character, skeleton.js the bones.
  */
 import {
-  ACESFilmicToneMapping, AnimationMixer, Color, DirectionalLight, LoopOnce, Mesh, MeshBasicMaterial, PCFShadowMap,
+  ACESFilmicToneMapping, AnimationMixer, Color, DirectionalLight, Fog, Mesh, MeshBasicMaterial, PCFShadowMap,
   PerspectiveCamera, PMREMGenerator, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { createSky, sandPictures } from './beach';
 import { createMoon } from './moon';
 import { createRoverRig, RUNNING_GEAR } from './roverRig';
 import { createSkeleton } from './skeleton';
+import { createWalker } from './walker';
 
 const RAD = Math.PI / 180;
 const UP = new Vector3(0, 1, 0);
+const EVENING = 0xf3a48c; // the beach's horizon
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** What metal and glass reflect: a black sky, grey ground and a low sun */
-function surroundings(renderer, sun) {
+function surroundings(renderer, sun, sky) {
   const scene = new Scene();
-  const ground = new Mesh(new SphereGeometry(20, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new MeshBasicMaterial({ color: new Color(0.3, 0.29, 0.28), side: 1 }));
-  const light = new Mesh(new SphereGeometry(2.2, 16, 12), new MeshBasicMaterial({ color: new Color(26, 25, 23) }));
+  if (sky) scene.add(sky);
+  const ground = new Mesh(new SphereGeometry(20, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new MeshBasicMaterial({ color: sky ? new Color(0.34, 0.2, 0.2) : new Color(0.3, 0.29, 0.28), side: 1 }));
+  const light = new Mesh(new SphereGeometry(2.2, 16, 12), new MeshBasicMaterial({ color: sky ? new Color(14, 7.5, 3.4) : new Color(26, 25, 23) }));
   light.position.copy(sun).setLength(17);
   scene.add(ground, light);
   const pmrem = new PMREMGenerator(renderer);
@@ -33,7 +37,7 @@ function surroundings(renderer, sun) {
   return texture;
 }
 
-export async function createModelScene({ canvas, model, small, still, onProgress }) {
+export async function createModelScene({ canvas, model, small, still, onProgress, onGoals, onPlay }) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x000000, 1);
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -43,15 +47,18 @@ export async function createModelScene({ canvas, model, small, still, onProgress
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(30, 1, 0.05, 120);
-  const sun = new DirectionalLight(0xfffcf7, 6);
+  const beach = model.land === 'beach';
+  const sun = new DirectionalLight(beach ? 0xffc890 : 0xfffcf7, beach ? 4.2 : 6);
   sun.position.set(...model.sun).setLength(20);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
   sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -model.radius, right: model.radius, top: model.radius, bottom: -model.radius, near: 1, far: 40 });
   scene.add(sun, sun.target);
-  scene.environment = surroundings(renderer, sun.position);
-  scene.environmentIntensity = 0.8;
+  const sky = beach ? createSky(sun.position) : null;
+  scene.environment = surroundings(renderer, sun.position, sky);
+  scene.environmentIntensity = beach ? 0.85 : 0.8;
+  if (sky) { scene.add(sky); scene.fog = new Fog(EVENING, 5, 17); }
 
   /* ── Loading ── */
   const draco = new DRACOLoader();
@@ -64,16 +71,16 @@ export async function createModelScene({ canvas, model, small, still, onProgress
     if (colour) t.colorSpace = SRGBColorSpace;
     return t;
   };
-  const [gltf, map, normalMap, points] = await Promise.all([
+  const [gltf, pictureMaps] = await Promise.all([
     loader.loadAsync(small ? model.small : model.file, (e) => onProgress?.(clamp(e.loaded / (e.total || model.bytes || e.loaded), 0, 1))),
-    tile('/models/moon.webp', true),
-    tile('/models/moon-relief.webp'),
-    model.bones && fetch(model.bones).then((r) => r.json()),
+    beach ? sandPictures() : Promise.all([tile('/models/moon.webp', true), tile('/models/moon-relief.webp')]).then(([map, normalMap]) => ({ map, normalMap })),
   ]);
   draco.dispose();
-  const moon = createMoon({ map, normalMap, rough: !!model.speed, reach: model.radius });
+  const moon = createMoon({
+    ...pictureMaps, rough: !!model.speed, reach: model.radius, prints: model.walk?.foot,
+    ...(beach && { stone: 0x6b4a4c, count: 40, relief: 0.8, shine: 0.9, pools: true }),
+  });
   moon.follow(0, 0);
-  scene.add(moon.group, gltf.scene);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     const clear = o.material.transparent;
@@ -83,22 +90,22 @@ export async function createModelScene({ canvas, model, small, still, onProgress
     for (const t of [o.material.map, o.material.normalMap, o.material.roughnessMap]) if (t) t.anisotropy = small ? 4 : 8;
   });
 
-  /* ── The model's own clips ── */
+  /* ── What moves: a rover to drive, or a character with clips ── */
   const mixer = new AnimationMixer(gltf.scene);
-  const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, mixer.clipAction(c)]));
-  const open = clips.Deploy;
-  let openTo = null; // the second of the opening clip to stop at
-  let afterwards = null;
-
-  /* ── Driving, and the skeleton ── */
   const rover = model.speed ? createRoverRig(gltf.scene, moon) : null;
+  const walker = model.walk ? createWalker({ gltf, mixer, model, ground: moon, still, onPlay }) : null;
+  const mover = rover ?? walker;
+  scene.add(moon.group, walker?.root ?? gltf.scene);
   const held = new Set(); // up, down, left, right
-  let drive = false;
+  let drive = false; // the keys belong to the model
   let crab = false;
-  let heading = 0; // where the camera thinks the rover points: it follows a moment later
+  let heading = 0; // where the camera thinks the model points: it follows a moment later
+  walker?.update(0, 0);
+  mixer.update(0);
+  scene.updateMatrixWorld(true);
   const skeleton = createSkeleton({
     model: gltf.scene,
-    bones: rover?.bones ?? points.map((p) => ({ from: new Vector3(...p.slice(0, 3)), to: new Vector3(...p.slice(3)) })),
+    bones: mover.bones,
     wheels: rover?.wheels,
     solid: rover && RUNNING_GEAR,
     accent: model.accent,
@@ -110,7 +117,7 @@ export async function createModelScene({ canvas, model, small, still, onProgress
 
   /* ── Camera: an angle, a height, a distance and the point it looks at ── */
   const first = model.views[0];
-  const now = { az: first.az, el: first.el, far: first.far, at: new Vector3(...first.at) };
+  const now = { az: first.az, el: first.el, far: first.far, side: 0, at: new Vector3(...first.at) };
   const goal = { ...now, at: now.at.clone() };
   let ease = 7;
   if (!still) now.az -= 26;
@@ -121,13 +128,18 @@ export async function createModelScene({ canvas, model, small, still, onProgress
     // A tall frame needs more room to hold the same width
     const reach = far * Math.max(1, (1.45 / camera.aspect) ** 0.45);
     eye.copy(at);
-    if (rover) eye.applyAxisAngle(UP, rover.at.yaw).add(rover.root.position);
+    eye.applyAxisAngle(UP, mover.at.yaw).add(mover.root.position);
     const round = az * RAD + heading;
     camera.position.set(eye.x + reach * Math.sin(round) * Math.cos(el * RAD), eye.y + reach * Math.sin(el * RAD), eye.z + reach * Math.cos(round) * Math.cos(el * RAD));
     camera.position.y = Math.max(camera.position.y, moon.height(camera.position.x, camera.position.z) + 0.2);
     camera.lookAt(eye);
+    // Something lies over the right of the picture: the middle moves left
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (now.side > 0.5) camera.setViewOffset(w, h, now.side / 2, 0, w, h);
+    else if (camera.view) camera.clearViewOffset();
     sun.target.position.copy(moon.spot);
     sun.position.set(...model.sun).setLength(20).add(moon.spot);
+    sky?.position.copy(camera.position);
   }
 
   /* ── Drawing, only while something moves ── */
@@ -139,32 +151,26 @@ export async function createModelScene({ canvas, model, small, still, onProgress
   function step(dt) {
     const k = still ? 1 : 1 - Math.exp(-ease * dt);
     let moving = false;
-    for (const key of ['az', 'el', 'far']) {
+    for (const key of ['az', 'el', 'far', 'side']) {
       now[key] += (goal[key] - now[key]) * k;
       if (Math.abs(goal[key] - now[key]) > 0.003) moving = true;
     }
     now.at.lerp(goal.at, k);
     if (now.at.distanceTo(goal.at) > 0.0005) moving = true;
 
-    if (openTo !== null) {
-      const next = Math.min(open.time + dt * (afterwards ? 2.4 : 1.25), openTo);
-      open.time = next;
-      if (next >= openTo) {
-        if (openTo >= open.getClip().duration) open.stop();
-        openTo = null;
-        afterwards?.();
-        afterwards = null;
-      }
-      moving = true;
-    }
+    const push = (a, b) => (drive ? held.has(a) - held.has(b) : 0);
     if (rover) {
-      const push = (a, b) => (drive ? held.has(a) - held.has(b) : 0);
-      if (rover.drive(dt, push('up', 'down'), push('left', 'right'), crab, model.speed)) moving = true;
-      const off = rover.at.yaw - heading;
-      heading += off * (still ? 1 : 1 - Math.exp(-1.6 * dt));
-      if (Math.abs(off) > 0.0005) moving = true;
+      const did = rover.drive(dt, push('up', 'down'), push('left', 'right'), crab, model.speed);
+      if (did === 'folded') onGoals?.(rover.goals());
+      if (did) moving = true;
     }
-    mixer.update(dt);
+    if (walker) {
+      mixer.update(dt);
+      if (walker.update(dt, push('left', 'right'))) moving = true;
+    }
+    const off = mover.at.yaw - heading;
+    heading += off * (still ? 1 : 1 - Math.exp(-1.6 * dt));
+    if (Math.abs(off) > 0.0005) moving = true;
     if (skeleton.group.visible) { gltf.scene.updateMatrixWorld(true); skeleton.update(); }
     return moving;
   }
@@ -226,19 +232,15 @@ export async function createModelScene({ canvas, model, small, still, onProgress
     else if (e.key === '-') zoom(1.14);
   });
 
-  const startOpening = () => {
-    if (open.isRunning()) return;
-    open.reset().setLoop(LoopOnce).play();
-    open.clampWhenFinished = true;
-    open.timeScale = 0;
-  };
   const setDrive = (yes) => {
     drive = yes;
     held.clear();
     wake();
   };
+  /** After a control changed: with no motion wanted, jump there */
+  const told = () => { if (still) rover.settle(); wake(); onGoals?.(rover.goals()); };
   const hold = (key, yes) => { if (yes) held.add(key); else held.delete(key); wake(); };
-  // While driving, the arrow keys and WASD belong to the rover wherever the focus is, except in a text field
+  // While driving, the arrow keys and WASD belong to the model wherever the focus is, except in a text field
   const key = (e) => {
     const name = KEYS[e.code];
     if (!name || !drive || !awake || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, dialog')) return;
@@ -253,6 +255,7 @@ export async function createModelScene({ canvas, model, small, still, onProgress
   // Shaders are prepared off the main thread where the browser can, so the first frame does not hold up scrolling
   place();
   await renderer.compileAsync(scene, camera);
+  if (rover) onGoals?.(rover.goals());
 
   return {
     look(view) {
@@ -263,19 +266,18 @@ export async function createModelScene({ canvas, model, small, still, onProgress
       ease = 4.2;
       wake();
     },
-    setOpen(yes) {
-      if (yes) { setDrive(false); startOpening(); openTo = model.openAt; } else if (open.isRunning()) openTo = open.getClip().duration;
-      if (still && openTo !== null) open.time = openTo;
-      afterwards = null;
-      wake();
-    },
-    setDrive(yes) {
-      // Everything folds away before the rover sets off
-      if (yes && open?.isRunning()) { openTo = open.getClip().duration; afterwards = () => setDrive(true); wake(); } else { afterwards = null; setDrive(yes); }
-    },
+    /** The rover's controls. Every change is told back through onGoals */
+    set(key, value) { rover.set(key, value); told(); },
+    /** Keeps this many pixels on the right free for the sliders */
+    makeRoom(px) { goal.side = px; wake(); },
+    setOpen(yes) { setDrive(false); rover.open(yes); told(); },
+    reset() { rover.reset(); told(); },
+    setDrive(yes) { setDrive(yes); if (yes) { rover.fold(); told(); } },
+    /** A character's clip, by name */
+    play(name) { walker.play(name); setDrive(name === 'Walk'); },
     hold,
     setCrab(yes) { crab = yes; wake(); },
-    setSkeleton(yes) { gltf.scene.updateMatrixWorld(true); if (yes !== skeleton.group.visible) moon.dim(yes); skeleton.show(yes); wake(); },
+    setSkeleton(yes) { gltf.scene.updateMatrixWorld(true); if (yes !== skeleton.group.visible) { moon.dim(yes); if (sky) { sky.material.uniforms.light.value = yes ? 0.025 : 1; scene.fog.color.set(EVENING).multiplyScalar(yes ? 0.025 : 1); } } skeleton.show(yes); wake(); },
     setAwake(yes) { awake = yes; held.clear(); if (yes) wake(); },
     dispose() {
       dead = true;
@@ -283,6 +285,7 @@ export async function createModelScene({ canvas, model, small, still, onProgress
       stops.abort();
       sizes.disconnect();
       skeleton.dispose();
+      walker?.dispose();
       scene.traverse((o) => {
         o.geometry?.dispose();
         if (o.material) { Object.values(o.material).forEach((v) => v?.isTexture && v.dispose()); o.material.dispose(); }

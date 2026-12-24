@@ -26,7 +26,9 @@ export default {
     poster: { ...still('model', 16 / 9, 'The astronaut standing on the Moon'), tall: '/projects/astronaut/model-tall.webp' },
     sun: [-0.62, 0.52, 0.6],
     radius: 1.8,
-    bones: '/models/astronaut-bones.json',
+    clips: [{ name: 'Idle', label: 'Stand' }, { name: 'Walk', label: 'Walk' }, { name: 'Wave', label: 'Wave', once: true }, { name: 'Reach', label: 'Reach', once: true, view: { az: 38, el: 5, far: 4.7, at: [0, 0.98, 0.1] } }, { name: 'Jump', label: 'Jump', once: true, view: { az: -28, el: 4, far: 5.9, at: [0, 1.22, 0] } }],
+    // Metres a second; the size of a boot print; and for each foot when in the clip it lands (0 to 1), how far out and how far ahead
+    walk: { speed: 0.89, foot: [0.16, 0.36], prints: [[0.12, 0.125, 0.23], [0.62, -0.125, 0.23]] },
     views: [
       { name: 'Whole suit', az: -28, el: 5, far: 4.5, at: [0, 0.98, 0] },
       { name: 'Visor', az: 24, el: 4, far: 1.5, at: [0, 1.7, 0] },

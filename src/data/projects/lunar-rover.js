@@ -24,7 +24,6 @@ export default {
     poster: { ...still('model', 16 / 9, 'The lunar rover standing on the Moon'), tall: '/projects/lunar-rover/model-tall.webp' },
     sun: [0.5, 0.62, 0.62],
     radius: 6.5,
-    openAt: 8.2,
     speed: 3.6, // metres a second
     chase: { az: -58, el: 15, far: 15, at: [0.4, 1.3, 0] },
     views: [

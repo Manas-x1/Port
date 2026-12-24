@@ -160,6 +160,27 @@
   .drive-hint { padding: 7px 14px; border-radius: 99px; background: rgb(0 0 0 / 0.6); font-size: 14px; }
   @media (max-width: 639px), (pointer: coarse) { .drive-hint { display: none; } }
 
+  /* The rover's controls: a thin line, filled from its resting point to where it stands */
+  .rig-groups { display: flex; flex-wrap: wrap; gap: 10px; }
+  .rig-sliders { scroll-margin-block: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 44%), 1fr)); gap: 10px 32px; margin-top: 20px; min-height: 148px; align-content: start; }
+  .rig-slider { display: grid; grid-template-columns: 1fr auto; font-size: 15px; }
+  .rig-slider output { color: var(--color-fog); font-variant-numeric: tabular-nums; }
+  .rig-slider input { grid-column: 1 / -1; appearance: none; width: 100%; height: 40px; margin: 0; background: none; cursor: grab; touch-action: pan-y; }
+  .rig-slider input:active { cursor: grabbing; }
+  .rig-slider input::-webkit-slider-runnable-track { height: 3px; border-radius: 9px; background: linear-gradient(90deg, rgb(242 239 233 / 0.22) var(--from), var(--accent, var(--color-bone)) var(--from) var(--to), rgb(242 239 233 / 0.22) var(--to)); }
+  .rig-slider input::-moz-range-track { height: 3px; border-radius: 9px; background: linear-gradient(90deg, rgb(242 239 233 / 0.22) var(--from), var(--accent, var(--color-bone)) var(--from) var(--to), rgb(242 239 233 / 0.22) var(--to)); }
+  .rig-slider input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8.5px; border-radius: 99px; background: var(--color-bone); }
+  .rig-slider input::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 99px; background: var(--color-bone); }
+  /* With room, the sliders lie on the picture, next to what they move */
+  @media (min-width: 1024px) {
+    .rig-sliders { position: absolute; top: 18px; right: 18px; width: 300px; min-height: 0; margin: 0; padding: 18px 20px 8px; grid-template-columns: 1fr; gap: 4px; border-radius: 22px; background: rgb(0 0 0 / 0.74); }
+  }
+  @media (max-width: 639px) {
+    .rig-groups { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--gutter, 20px) * -1); padding-inline: var(--gutter, 20px); scrollbar-width: none; }
+    .rig-groups > * { flex: none; }
+    .rig-sliders { gap: 4px 22px; }
+  }
+
   /* Pictures side by side share one height: each takes width in proportion to its shape (--r) */
   .media-row { display: flex; flex-wrap: wrap; gap: var(--gap); }
   .media-row > * { flex: var(--r, 1) 1 0%; min-width: 0; }

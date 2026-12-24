@@ -16,6 +16,26 @@ export default {
   tile: { from: '/projects/ebb/scene-2400.webp', ratio: 2.1, clip: '/projects/ebb/loop.mp4' },
   cover: still('scene', 16 / 9, 'A stranded ship on the seabed at sunset, a postman in a yellow raincoat walking towards it'),
   facts: [['Software', 'Blender'], ['Render engine', 'EEVEE'], ['Menu loop', '10 seconds']],
+  // Angles in degrees round the postman and up from the ground, distances in metres. The front is at 0
+  model: {
+    title: 'Meet the postman',
+    file: '/models/postman.glb',
+    small: '/models/postman-small.glb',
+    poster: { ...still('model', 16 / 9, 'The postman in a yellow raincoat on wet sand at sunset'), tall: '/projects/ebb/model-tall.webp' },
+    land: 'beach',
+    sun: [-0.7, 0.42, 0.45],
+    radius: 1.7,
+    turned: 180, // modelled facing the other way
+    clips: [{ name: 'Idle', label: 'Stand' }, { name: 'Walk', label: 'Walk' }],
+    walk: { speed: 1.06, foot: [0.13, 0.27], prints: [[0.7, 0.086, 0.11], [0.2, -0.086, 0.11]] },
+    views: [
+      { name: 'Whole postman', az: -30, el: 6, far: 4.1, at: [0, 0.86, 0] },
+      { name: 'Face', az: -22, el: 3, far: 1.5, at: [0, 1.42, 0.05] },
+      { name: 'Satchel', az: 118, el: 6, far: 1.7, at: [0.2, 0.86, 0] },
+      { name: 'Letter', az: -62, el: 4, far: 1.4, at: [-0.3, 0.72, 0.05] },
+      { name: 'Boots', az: 34, el: 6, far: 1.35, at: [0, 0.2, 0.05] },
+    ],
+  },
   pieces: [
     {
       title: 'The menu',

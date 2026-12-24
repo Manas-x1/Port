@@ -4,6 +4,7 @@
  *
  * The height is worked out twice, here for the wheels and in GLSL for the picture. Change both together.
  */
+import { inPools } from './beach';
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, DodecahedronGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, Vector3,
@@ -49,7 +50,8 @@ function onGround(material, uniforms, lift = 0, colour = '') {
   return material;
 }
 
-export function createMoon({ map, normalMap, rough, reach }) {
+/** Give it wheels (rough) and it has bumps and tracks; give it feet (prints: width and length) and it keeps footprints */
+export function createMoon({ map, normalMap, roughnessMap = null, rough, reach, prints, stone = 0x7d7c79, count = 170, relief = 1.5, shine = 0.35, pools = false }) {
   const uniforms = { centre: { value: { x: 0, y: 0 } }, rough: { value: rough ? 1 : 0 } };
   const { value: centre } = uniforms.centre;
   const height = (x, z) => (rough ? bumps(x, z) : 0) - ((x - centre.x) ** 2 + (z - centre.y) ** 2) / DOME;
@@ -64,15 +66,16 @@ export function createMoon({ map, normalMap, rough, reach }) {
   const patches = `vec2 q = position.xz + modelMatrix[3].xz;
     vColor.rgb = vec3(.88 + .08 * sin(q.x * .51 + 1.3 * sin(q.y * .33)) + .07 * sin(q.y * .77 + 1.7 * sin(q.x * .21)));`;
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(position.count * 3).fill(1), 3));
-  const material = new MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.35 });
-  material.normalScale.setScalar(1.5);
-  const ground = new Mesh(geometry, onGround(material, uniforms, 0, patches));
+  const material = new MeshStandardMaterial({ map, normalMap, roughnessMap, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: shine });
+  material.normalScale.setScalar(relief);
+  onGround(material, uniforms, 0, patches);
+  if (pools) inPools(material);
+  const ground = new Mesh(geometry, material);
   ground.receiveShadow = true;
   ground.frustumCulled = false;
   group.add(ground);
 
   /* ── Stones: a fixed patch of them, repeated around the model ── */
-  const count = 170;
   const wide = reach * 6;
   const rock = new DodecahedronGeometry(1, 1);
   const p = rock.attributes.position;
@@ -82,7 +85,7 @@ export function createMoon({ map, normalMap, rough, reach }) {
     p.setXYZ(i, x * k, y * k * 0.66, z * k);
   }
   rock.computeVertexNormals();
-  const stones = new InstancedMesh(rock, new MeshStandardMaterial({ color: 0x7d7c79, roughness: 1, envMapIntensity: 0.35, flatShading: true }), count);
+  const stones = new InstancedMesh(rock, new MeshStandardMaterial({ color: stone, roughness: 1, envMapIntensity: 0.35, flatShading: true }), count);
   stones.castShadow = stones.receiveShadow = true;
   stones.frustumCulled = false;
   const chance = (i, k) => { const s = sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -126,9 +129,49 @@ export function createMoon({ map, normalMap, rough, reach }) {
     group.add(tracks);
   }
 
+  /* ── Footprints: a ring of them, the oldest used again ── */
+  const FEET = 48;
+  let feet = null;
+  let foot = 0;
+  if (prints) {
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [64, 128];
+    const ink = c.getContext('2d');
+    ink.filter = 'blur(1.5px)';
+    const shape = (x, y, rx, ry) => { ink.beginPath(); ink.ellipse(x, y, rx, ry, 0, 0, 7); ink.fill(); };
+    ink.fillStyle = 'rgb(0 0 0 / .62)';
+    shape(33, 40, 25, 35);
+    shape(31, 98, 20, 25);
+    ink.fillRect(16, 50, 32, 42);
+    ink.globalCompositeOperation = 'destination-out';
+    ink.fillStyle = 'rgb(0 0 0 / .45)';
+    for (let y = 14; y < 122; y += 13) ink.fillRect(0, y, 64, 4);
+    const g = new BufferGeometry();
+    g.setIndex(Array.from({ length: FEET }, (_, i) => [0, 1, 2, 2, 1, 3].map((k) => i * 4 + k)).flat());
+    g.setAttribute('position', new BufferAttribute(new Float32Array(FEET * 12), 3).setUsage(DynamicDrawUsage));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(FEET * 12), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(FEET * 8), 2).setUsage(DynamicDrawUsage));
+    feet = new Mesh(g, onGround(new MeshBasicMaterial({ map: new CanvasTexture(c), color: 0x000000, transparent: true, opacity: 0.75, depthWrite: false, side: 2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), uniforms, 0.004));
+    feet.frustumCulled = false;
+    group.add(feet);
+  }
+
   return {
     group,
     height,
+    /** Leaves a footprint pointing along yaw; side is 1 for the left foot, -1 for the right */
+    print(x, z, yaw, side) {
+      const [w, l] = [prints[0] / 2, prints[1] / 2];
+      const [s, c] = [sin(yaw), Math.cos(yaw)];
+      const { position: pos, uv: tex } = feet.geometry.attributes;
+      [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([a, b], k) => {
+        const v = foot * 4 + k;
+        pos.setXYZ(v, x + c * a * w + s * b * l, 0, z - s * a * w + c * b * l);
+        tex.setXY(v, 0.5 + (a * side) / 2, 0.5 + b / 2);
+      });
+      pos.needsUpdate = tex.needsUpdate = true;
+      foot = (foot + 1) % FEET;
+    },
     /** The middle of the ground, snapped to its grid: lights follow this, so shadows do not crawl */
     spot: ground.position,
     follow(x, z) {
@@ -137,6 +180,7 @@ export function createMoon({ map, normalMap, rough, reach }) {
       ground.position.set(round(x / CELL) * CELL, 0, round(z / CELL) * CELL);
       map.offset.set((ground.position.x / TILE) % 1, (-ground.position.z / TILE) % 1);
       normalMap.offset.copy(map.offset);
+      roughnessMap?.offset.copy(map.offset);
       places.forEach((s, i) => {
         const sx = s.x + wide * round((x - s.x) / wide);
         const sz = s.z + wide * round((z - s.z) / wide);
