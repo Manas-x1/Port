@@ -1,15 +1,14 @@
 /**
- * main.jsx — Application entry point
- * 
- * Renders the root App component into the DOM.
- * Imports global styles from index.css.
+ * main.jsx — starts the site in the browser. The page's HTML is already there (scripts/prerender.mjs
+ * writes it at build time), so React only has to take it over.
  */
 import React from 'react';
-import ReactDOM from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import App from './App';
-import './index.css';
+import { loadRoute } from './router/routes';
+import './styles/index.css';
 
-// A new deploy renames the page chunks, so a tab opened before it asks for files that are gone.
+// A new deploy renames the page files, so a tab opened before it asks for files that are gone.
 // Reload to get the current build, at most once every 10 seconds so a real outage can't loop.
 window.addEventListener('vite:preloadError', () => {
   try {
@@ -19,8 +18,16 @@ window.addEventListener('vite:preloadError', () => {
   window.location.reload();
 });
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+const root = document.getElementById('root');
+const { pathname } = window.location;
+
+loadRoute(pathname).then((route) => {
+  if (route.leave) return void window.location.replace(route.leave);
+  const app = <App route={route} />;
+  // The HTML is only right for the address it was written for (the host answers unknown ones with the home page)
+  if (root.dataset.path === route.path) hydrateRoot(root, app);
+  else {
+    root.replaceChildren();
+    createRoot(root).render(app);
+  }
+});

@@ -1,0 +1,53 @@
+/**
+ * Every project, in the order they appear in the archive. Only the build and the scripts read this file:
+ * the site itself loads a light list for the cards (virtual:catalog, made in vite.config.js) and the
+ * one full project a page is about.
+ *
+ * To add a project: write projects/<slug>.js, import it here, and give it a place in data/archive.js.
+ */
+import kaliyaDaman from './kaliya-daman.js';
+import shivMahapuran from './shiv-mahapuran.js';
+import ramayan from './ramayan.js';
+import hanumanChalisa from './hanuman-chalisa-ar-book.js';
+import ebb from './ebb.js';
+import phoneBooth from './phone-booth.js';
+import rakshasa from './rakshasa.js';
+import sunlitSigns from './sunlit-signs.js';
+import paperCraft from './paper-craft-shader.js';
+import stainedGlass from './stained-glass-shader.js';
+import paintedStrokes from './painted-strokes-shader.js';
+import stopMotionClay from './stop-motion-clay-shader.js';
+import watercolor from './watercolor-shader.js';
+import cel from './cel-shader.js';
+import inkEngraving from './ink-engraving-shader.js';
+import pixelArt from './pixel-art-shader.js';
+import knittedWool from './knitted-wool-shader.js';
+import gouachePaint from './gouache-paint-shader.js';
+import risoPrint from './riso-print-shader.js';
+import liquidOrbs from './liquid-orbs.js';
+import neonTunnel from './neon-tunnel.js';
+import waveGrid from './wave-grid.js';
+import river from './stylized-river-generator.js';
+import cloud from './procedural-cloud-generator.js';
+import stripe from './stripe-concept-explainer.js';
+import linear from './linear-concept-teaser.js';
+import notion from './notion-concept-social.js';
+import interactiveRoom from './interactive-room.js';
+import nightBazaar from './night-bazaar.js';
+import oldComputer from './old-computer.js';
+import the24thHour from './the-24th-hour.js';
+import theLastWind from './the-last-wind.js';
+
+export const projects = [
+  kaliyaDaman, shivMahapuran, ramayan,
+  hanumanChalisa,
+  ebb, phoneBooth, rakshasa, sunlitSigns,
+  paperCraft, stainedGlass, paintedStrokes, stopMotionClay, watercolor,
+  cel, inkEngraving, pixelArt, knittedWool, gouachePaint, risoPrint,
+  liquidOrbs, neonTunnel, waveGrid,
+  river, cloud,
+  stripe, linear, notion,
+  interactiveRoom, nightBazaar, oldComputer,
+  the24thHour,
+  theLastWind,
+];

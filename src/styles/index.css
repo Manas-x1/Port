@@ -1,0 +1,280 @@
+/* =============================================================================
+ * index.css — the design system
+ *
+ * The page is black and quiet so the work carries the colour. One voice, used everywhere:
+ * a line of Instrument Serif italic over a heavy Outfit name ("Hi, I am / MANAS").
+ *
+ *   .shell      page container (max width + gutters)
+ *   .grid-12    4 columns on phones, 12 from 1024px
+ *   .section    shared vertical rhythm
+ *   .t-*        type scale
+ *   --accent    the colour of the project on screen, taken from its own picture
+ * =========================================================================== */
+
+@import "tailwindcss";
+
+@theme inline {
+  --color-accent: var(--accent); /* inline: read where it is used, so each project page can set its own */
+}
+@theme {
+  --color-ember: #ff4f2b;
+  --color-black: #000000;
+  --color-steel: #969696;
+  --color-fog: #c4c2be;
+  --color-bone: #f2efe9;
+
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-title: 'Inter Tight', 'Outfit', ui-sans-serif, system-ui, sans-serif; /* the opening card only */
+}
+
+:root {
+  --gutter: 20px;
+  --gap: 14px;
+  --section-y: 104px;
+  --stack: 40px;
+  --rule: rgb(242 239 233 / 0.16);
+  --accent: var(--color-ember);
+  --ease-film: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (min-width: 640px) { :root { --gutter: 32px; --gap: 18px; --section-y: 140px; --stack: 56px; } }
+@media (min-width: 1024px) { :root { --gutter: 48px; --gap: 22px; --section-y: 176px; --stack: 72px; } }
+
+@layer base {
+  /* ── Base ── */
+  html {
+    font-size: 16px;
+    background: #000;
+    scrollbar-width: thin;
+    scrollbar-color: #4a4a4a #000;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    margin: 0;
+    background: #000;
+    color: var(--color-bone);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  #root { overflow-x: clip; }
+  /* A dialog (menu, contact, viewer) or the opening card holds the page still behind it */
+  html:has(dialog[open]), html.carded { overflow: hidden; }
+
+  h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  a { color: inherit; text-decoration: none; }
+  img, video { display: block; }
+  button { cursor: pointer; }
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  ::selection { background: var(--accent); color: #000; }
+
+  input:not([type='range']), textarea {
+    width: 100%;
+    padding: 12px 0;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid rgb(242 239 233 / 0.3);
+    border-radius: 0;
+    color: var(--color-bone);
+    font: 400 17px/1.5 var(--font-sans);
+    transition: border-color 0.3s ease;
+  }
+  input:focus, textarea:focus { border-color: var(--color-bone); outline: none; }
+  input:-webkit-autofill, input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-bone);
+    -webkit-box-shadow: 0 0 0 1000px #000 inset;
+  }
+}
+
+@layer components {
+  /* ── Layout ── */
+  .shell { width: 100%; max-width: 1696px; margin-inline: auto; padding-inline: var(--gutter); }
+  .grid-12 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gap); }
+  @media (min-width: 1024px) { .grid-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+  .section { padding-block: var(--section-y); }
+  .section-next { padding-bottom: var(--section-y); } /* follows another section */
+  .rule-t { border-top: 1px solid var(--rule); }
+  .rule-b { border-bottom: 1px solid var(--rule); }
+
+  /* ── Type ── */
+  .t-voice { font-family: var(--font-serif); font-style: italic; font-weight: 400; line-height: 1; letter-spacing: -0.015em; }
+  .t-name { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.82; letter-spacing: -0.045em; word-spacing: 0.09em; }
+  .t-h2 { font-weight: 600; font-size: clamp(30px, 3.6vw, 52px); line-height: 1.04; letter-spacing: -0.03em; text-wrap: balance; }
+  .t-h3 { font-weight: 600; font-size: clamp(20px, 1.7vw, 25px); line-height: 1.2; letter-spacing: -0.015em; }
+  .t-lead { font-weight: 300; font-size: clamp(20px, 1.9vw, 27px); line-height: 1.42; letter-spacing: -0.005em; text-wrap: pretty; }
+  .t-body { font-weight: 400; font-size: 17px; line-height: 1.6; text-wrap: pretty; }
+  .t-label { font-weight: 400; font-size: 15px; line-height: 1.4; }
+
+  /* ── The lockup: a quiet italic line over a heavy name ── */
+  .lockup-voice { display: block; width: max-content; max-width: 100%; font-size: clamp(32px, 5.4vw, 84px); margin-bottom: 0.02em; }
+
+  /* ── Buttons and links ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 0 26px;
+    font: 500 16px/1 var(--font-sans);
+    border: 1px solid transparent;
+    white-space: nowrap;
+    user-select: none;
+    transition: background-color 0.25s, color 0.25s, border-color 0.25s, scale 0.25s var(--ease-film);
+  }
+  .btn:active { scale: 0.97; }
+  .btn-primary { background: var(--color-ember); color: #000; }
+  .btn-ghost { background: transparent; color: var(--color-bone); border-color: rgb(242 239 233 / 0.4); }
+  .btn-small { min-height: 44px; padding: 0 18px; font-size: 15px; }
+  @media (hover: hover) {
+    .btn-primary:hover { background: var(--color-bone); }
+    .btn-ghost:hover { background: var(--color-bone); border-color: var(--color-bone); color: #000; }
+  }
+  .link-line { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.28em; text-decoration-color: rgb(242 239 233 / 0.35); transition: text-decoration-color 0.25s; }
+  .link-line:hover { text-decoration-color: currentColor; }
+
+  /* ── Pictures ── */
+  .frame { position: relative; overflow: hidden; background: #0e0e0e; }
+  .frame > img, .frame > video { width: 100%; height: 100%; object-fit: cover; }
+  .pixelated { image-rendering: pixelated; }
+
+  /* Pictures side by side share one height: each takes width in proportion to its shape (--r) */
+  .media-row { display: flex; flex-wrap: wrap; gap: var(--gap); }
+  .media-row > * { flex: var(--r, 1) 1 0%; min-width: 0; }
+  @media (max-width: 639px) {
+    .media-row { row-gap: 26px; }
+    .media-row > * { flex: 1 1 calc(50% - var(--gap)); }
+    /* An odd one out, or a wide picture, gets the full width */
+    .media-row > :first-child:nth-last-child(odd), .media-row > [data-wide] { flex-basis: 100%; }
+  }
+
+  /* ── Archive card: the picture steps back a little when another card in its row is pointed at ── */
+  .card-art { transition: opacity 0.5s var(--ease-film); }
+  @media (hover: hover) {
+    .media-row:has(a:hover) a:not(:hover) .card-art { opacity: 0.45; }
+    .card:hover .card-title, .card:focus-visible .card-title { color: var(--accent); }
+  }
+  .card-title { transition: color 0.25s; }
+
+  /* ── Archive group bar ── */
+  .group-bar { scrollbar-width: none; overscroll-behavior-x: contain; }
+  .group-bar::-webkit-scrollbar { display: none; }
+
+  /* ── Before/after: an invisible range input over the whole frame ── */
+  .compare-range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+    appearance: none;
+  }
+  .compare-range::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; }
+  .compare-range::-moz-range-thumb { width: 1px; height: 100%; border: 0; }
+
+  /* ── Full-screen layers (menu, contact, viewer) ── */
+  .layer {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #000;
+    color: var(--color-bone);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    opacity: 0;
+    transition: opacity 0.35s ease, overlay 0.35s allow-discrete, display 0.35s allow-discrete;
+  }
+  .layer[open] { opacity: 1; }
+  @starting-style { .layer[open] { opacity: 0; } }
+  .layer::backdrop { background: transparent; }
+  .layer-rise > * { transition: translate 0.7s var(--ease-film); }
+  @starting-style { .layer[open] .layer-rise > * { translate: 0 60%; } }
+}
+
+/* ── Movement ─────────────────────────────────────────────────────────────── */
+
+/* A name rising into place. It waits for its font (html.fonts, set in index.html) and, on the home
+   page, for the opening card to leave (html.carded) */
+.rise { display: block; overflow: clip; overflow-clip-margin: 0.02em; }
+.rise > * { display: inline-block; text-indent: 0; /* already applied by the line around it */ animation: rise 1.1s var(--ease-film) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes rise { from { transform: translateY(112%); } }
+.fade-in { animation: fade-in 0.9s ease both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes fade-in { from { opacity: 0; } }
+html:not(.fonts) :is(.rise > *, .fade-in),
+html.carded main :is(.rise > *, .fade-in) { animation-play-state: paused; }
+
+/* The italic line of a lockup slides home as its section scrolls in. The browser moves it by itself,
+   off the main thread, so it costs nothing while scrolling */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .drift { animation: drift linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+    @keyframes drift { from { transform: translateX(18vw); } }
+    .grow-y { transform-origin: top; animation: grow-y linear both; animation-timeline: view(); animation-range: cover 35% cover 65%; }
+    @keyframes grow-y { from { transform: scaleY(0); } }
+    .lit { animation: lit linear both; animation-timeline: view(); animation-range: cover 25% cover 48%; }
+    @keyframes lit { from { opacity: 0.25; } }
+  }
+}
+
+/* Changing page: the clicked picture travels, the rest cross-fades */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.32s; }
+::view-transition-group(art) { animation-duration: 0.62s; animation-timing-function: cubic-bezier(0.2, 0.9, 0.2, 1); z-index: 1; }
+::view-transition-old(art), ::view-transition-new(art) { width: 100%; height: 100%; object-fit: cover; }
+::view-transition-image-pair(art) { overflow: clip; }
+.site-nav { view-transition-name: site-nav; }
+::view-transition-group(site-nav) { z-index: 2; }
+
+/* A page that is taking its time shows a thin line at the top */
+html[data-loading]::after {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 200;
+  background: var(--color-bone);
+  transform-origin: left;
+  animation: loading 6s cubic-bezier(0.1, 0.8, 0.2, 1) both;
+}
+@keyframes loading { from { transform: scaleX(0); } to { transform: scaleX(0.95); } }
+
+/* The opening card (features/title-card) */
+.title-card { position: fixed; inset: 0; z-index: 90; display: none; background: #000; cursor: pointer; user-select: none; transition: opacity 0.9s var(--ease-film); }
+html.carded .title-card { display: block; }
+.title-card.leaving { display: block; opacity: 0; pointer-events: none; }
+
+/* The strip of work under the hero */
+.strip-track { display: flex; width: max-content; animation: strip 90s linear infinite; }
+.strip:hover .strip-track, .strip:focus-within .strip-track, html.carded .strip-track, .strip[data-away] .strip-track { animation-play-state: paused; }
+@keyframes strip { to { transform: translateX(-50%); } }
+
+/* One digit of the clock rolling over */
+.digit { display: inline-grid; width: 0.62em; line-height: 1.2; overflow: clip; text-align: center; }
+.digit > * { grid-area: 1 / 1; }
+.digit > .in { animation: digit-in 0.4s var(--ease-film) both; }
+.digit > .out { animation: digit-out 0.4s var(--ease-film) both; }
+@keyframes digit-in { from { transform: translateY(100%); } }
+@keyframes digit-out { to { transform: translateY(-100%); } }
+
+/* Clips behind a project's title: the new one fades in over the last frame of the old one */
+@keyframes hs-in { from { opacity: 0; } }
+.hs-front { z-index: 2; animation: hs-in 0.8s ease both; }
+.hs-back { z-index: 1; }
+
+/* Notion card: blinking caret (BrandBackdrop.jsx) */
+@keyframes nb-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.nb-caret { animation: nb-blink 1.05s steps(1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop { animation: none !important; transition-duration: 0.01ms !important; }
+}

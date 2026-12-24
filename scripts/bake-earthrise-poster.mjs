@@ -7,8 +7,8 @@
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import earthrise, { DOTS } from '../src/components/ui/halftone/scenes/earthrise.js';
-import { meta } from '../src/components/ui/halftone/scenes/earthrise-meta.js';
+import earthrise, { DOTS } from '../src/features/title-card/scenes/earthrise.js';
+import { meta } from '../src/features/title-card/scenes/earthrise-meta.js';
 
 if (meta.palette.length > 64) throw new Error('palette no longer fits in 6 bits');
 

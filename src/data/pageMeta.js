@@ -1,7 +1,7 @@
 /**
  * pageMeta.js — title, description and share image of every page, in one place.
- * Read by the site (hooks/usePageMeta.js) and by the build (scripts/prerender-pages.mjs), which
- * writes them into each page's own HTML so shared links preview the page they point to.
+ * Read by the router, and by scripts/prerender.mjs, which writes them into each page's own HTML
+ * so shared links preview the page they point to.
  */
 export const SITE = 'https://manasxz.qzz.io';
 export const SHARE_IMAGE = '/og.jpg';
@@ -17,7 +17,7 @@ export const PAGES = {
   },
   '/work': {
     title: 'Archive | Manas Upadhyay (manasxz)',
-    description: 'Every project in one place: AI films, AR, motion design, interactive 3D websites, Blender shaders, a game and 3D tools by Manas Upadhyay.',
+    description: 'Every project in one place: AI films, AR, 3D scenes and loops, Blender shaders, motion design, interactive 3D websites and a game by Manas Upadhyay.',
   },
   '/skills': {
     title: 'Skills & Tools | Manas Upadhyay (manasxz)',

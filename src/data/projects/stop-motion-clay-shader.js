@@ -1,0 +1,53 @@
+import { shader, spot } from '../shader.js';
+
+export default shader({
+  slug: 'stop-motion-clay-shader',
+  title: 'Stop Motion Clay Shader',
+  summary: 'Handmade plasticine for Blender, with real-looking fingerprints, thumb dents and a stop motion boil.',
+  description:
+    'A shader that makes 3D models look pressed out of plasticine by hand. Fingerprints and thumb dents sit in the surface and catch the light, and the clay shifts a little every few frames, as if someone had moved it between photographs.',
+  engine: 'EEVEE and Cycles',
+  accent: '#f4a52c',
+  count: 18,
+  main: {
+    id: 'snail',
+    shader: 'Clay',
+    how: 'One Clay node covers the whole set, each piece in its own colour.',
+    spots: [
+      spot(33.5, 28, 'Big mushroom', 'Clay Lav'),
+      spot(50.5, 29, 'Roof tiles', 'Clay RoofA, RoofB, RoofC'),
+      spot(45.5, 35, 'House wall', 'Clay Wall'),
+      spot(45, 64, 'Shell', 'Clay ShellPink'),
+      spot(60, 61, 'Snail', 'Clay Snail'),
+      spot(64.3, 41, 'Eye', 'Clay Eye'),
+      spot(60.5, 72, 'Scarf', 'Clay Teal'),
+      spot(74, 44, 'Red mushroom', 'Clay CapRed'),
+      spot(25, 66, 'Blue mushroom', 'Clay CapBlue'),
+      spot(29, 53, 'Daisy', 'Clay Petal'),
+      spot(50, 92, 'Turf', 'Clay Grass'),
+      spot(86, 19, 'Cloud', 'Clay Smoke'),
+    ],
+    name: 'Snail house',
+    alt: 'A clay snail with a small cottage on its shell, among giant mushrooms and daisies on a floating patch of grass',
+    model: 'a snail carrying a cottage among mushrooms and daisies',
+  },
+  second: {
+    id: 'closeup',
+    shader: 'Clay',
+    how: 'The same scene from close up, where the fingerprints and tool marks show.',
+    spots: [
+      spot(13, 23, 'Big mushroom', 'Clay Lav'),
+      spot(50, 31, 'Roof tiles', 'Clay RoofA, RoofB, RoofC'),
+      spot(37, 42, 'House wall', 'Clay Wall'),
+      spot(30, 66, 'Turf', 'Clay Grass'),
+      spot(48, 84, 'Shell', 'Clay ShellPink'),
+      spot(62, 80, 'Snail', 'Clay Snail'),
+      spot(74, 40, 'Eye', 'Clay Eye'),
+      spot(77, 60, 'Daisy', 'Clay Petal'),
+      spot(91, 50, 'Red mushroom', 'Clay CapRed'),
+    ],
+    name: 'Snail, close up',
+    alt: 'A clay snail with huge round eyes looking up beside its pink shell, fingerprints visible in the clay',
+    model: 'the snail’s face, its shell and the cottage',
+  },
+});

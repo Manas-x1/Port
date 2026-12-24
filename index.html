@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="background: #000">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="Manas Upadhyay (manasxz) — AI content creator, 3D artist and visual designer crafting cinematic AI films and worlds." />
-    <!-- These are the home page's. scripts/prerender-pages.mjs fills them in for every other page after the build -->
+    <!-- These are the home page's. scripts/prerender.mjs fills them in for every other page after the build -->
     <link rel="canonical" href="https://manasxz.qzz.io/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Manas Upadhyay (manasxz) | AI Content Creator, 3D Artist & Visual Designer" />
@@ -39,39 +39,43 @@
         ]
       }
     </script>
-    <!-- The title card's baked first halftone frame, fetched alongside the JS (only when the card
-         will show) and kept as bytes, so the card's first paint can already include it -->
+    <!-- Decides, before anything is drawn, whether this visit opens on the title card (html.carded, the home
+         page once per visit). If so its first halftone frame is fetched alongside the JavaScript -->
     <script>
       try {
         if (location.pathname === '/' && !location.hash && sessionStorage.getItem('portfolio_entered') !== 'true') {
+          document.documentElement.classList.add('carded');
           window.__earthrisePoster = fetch('/earthrise-poster.bin')
             .then(function (r) { return r.ok ? r.arrayBuffer() : null; })
             .then(function (b) { return (window.__earthrisePoster = b && new Uint8Array(b)); }, function () { return null; });
         }
       } catch (e) {}
     </script>
+    <noscript><style>html .rise > *, html .fade-in { animation: none !important; }</style></noscript>
+    <!-- A normal stylesheet link would hold back the whole page until Google answers. Loading it as a print
+         sheet and switching it on when it lands doesn't. Names wait for their fonts before they rise
+         (html.fonts), but never longer than a second and a half -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- A normal stylesheet link would hold back the JavaScript until Google answers. Loading it as a
-         print sheet and switching it on when it lands doesn't. The title card waits for its two faces
-         (window.__titleFonts) before the name rises, so it never appears in a fallback font -->
     <script>
-      window.__titleFonts = new Promise(function (ok) { window.__fontsLanded = ok; }).then(function () {
-        return Promise.all([document.fonts.load('800 1em "Inter Tight"'), document.fonts.load('italic 1em "Instrument Serif"')]);
-      });
+      function fontsIn() { document.documentElement.classList.add('fonts'); }
+      function fontsLanded() {
+        var faces = ['800 1em Outfit', '400 1em Outfit', 'italic 1em "Instrument Serif"'];
+        if (document.documentElement.classList.contains('carded')) faces.push('800 1em "Inter Tight"');
+        Promise.all(faces.map(function (f) { return document.fonts.load(f, f.indexOf('Inter') > 0 ? 'MANSUPDHY' : 'Ma'); })).then(fontsIn, fontsIn);
+      }
+      setTimeout(fontsIn, 1500);
     </script>
-    <link
-      href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500&family=Instrument+Serif:ital@1&family=Inter:wght@300;400;500&family=Inter+Tight:wght@800&family=Outfit:wght@100..900&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media = 'all'; window.__fontsLanded()"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Outfit:wght@100..900&display=swap" rel="stylesheet" media="print" onload="this.media = 'all'; fontsLanded()" />
+    <!-- The title card's own face, cut down to the letters of the name -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@800&text=MANSUPDHY&display=swap" rel="stylesheet" media="print" onload="this.media = 'all'" />
     <noscript>
-      <link
-        href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500&family=Instrument+Serif:ital@1&family=Inter:wght@300;400;500&family=Inter+Tight:wght@800&family=Outfit:wght@100..900&display=swap"
-        rel="stylesheet"
-      />
+      <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Outfit:wght@100..900&display=swap" rel="stylesheet" />
     </noscript>
+    <!-- The projects that run in the browser are separate pages: fetch their HTML when someone points at one -->
+    <script type="speculationrules">
+      { "prefetch": [{ "where": { "href_matches": ["/room/*", "/bazaar/*", "/computer/*", "/24th-hour/*", "/last-wind/*"] }, "eagerness": "moderate" }] }
+    </script>
   </head>
   <body>
     <div id="root"></div>

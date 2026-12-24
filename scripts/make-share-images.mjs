@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { projects } from '../src/data/projects.js';
+import { projects } from '../src/data/projects/index.js';
 
 const pub = fileURLToPath(new URL('../public', import.meta.url));
 mkdirSync(`${pub}/og`, { recursive: true });

@@ -1,0 +1,200 @@
+/* shaderCards.css: the pop-up on a split view's numbers (Compare.jsx), one look per shader.
+   Colours are taken from each shader's own renders. */
+.shader-card {
+  position: relative;
+  isolation: isolate;
+  width: 232px;
+  padding: 12px;
+  text-align: left;
+  animation: shader-card-in 0.22s ease-out;
+}
+.shader-card-crop { position: relative; width: 208px; max-width: 100%; background-repeat: no-repeat; }
+/* A shader without a look of its own yet */
+.shader-card:not([data-style]) { color: #000; background: #f2efe9; }
+.shader-card-text { display: flex; flex-direction: column; margin-top: 10px; }
+.shader-card-object { font: 500 12px/1.3 var(--font-sans); }
+.shader-card-name { font: 600 20px/1.15 var(--font-display); margin: 2px 0 4px; }
+.shader-card-material { font: 400 12px/1.35 var(--font-sans); }
+@keyframes shader-card-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* Cel: flat bands of light, one thick outline, a hard shadow and a gloss mark */
+.shader-card[data-style='cel-shader'] {
+  color: #170b3b;
+  background: linear-gradient(168deg, #fff4d2 0 46%, #ffe3a0 46% 72%, #ffc66e 72%);
+  border: 4px solid #170b3b;
+  border-radius: 18px;
+  box-shadow: 7px 7px 0 #b3348a;
+  padding: 8px;
+}
+.shader-card[data-style='cel-shader'] .shader-card-crop { border: 3px solid #170b3b; border-radius: 10px; }
+.shader-card[data-style='cel-shader'] .shader-card-text { padding: 0 6px 4px; }
+.shader-card[data-style='cel-shader']::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  bottom: 56px;
+  width: 26px;
+  height: 8px;
+  border-radius: 8px;
+  background: #fff;
+  transform: rotate(-24deg);
+}
+
+/* Ink: cream paper, a double rule, and engraved lines that thicken into the shade */
+.shader-card[data-style='ink-engraving-shader'] {
+  color: #171310;
+  background:
+    linear-gradient(105deg, #f4ebd9 62%, rgb(244 235 217 / 0.25)),
+    repeating-linear-gradient(-8deg, #171310 0 1.5px, #f4ebd9 1.5px 4px);
+  outline: 1px solid #171310;
+  outline-offset: -9px;
+  box-shadow: inset 0 0 0 5px #f4ebd9, inset 0 0 0 7px #171310;
+  padding: 16px;
+}
+.shader-card[data-style='ink-engraving-shader'] .shader-card-crop { border: 1.5px solid #171310; }
+.shader-card[data-style='ink-engraving-shader'] .shader-card-name { color: #b92813; }
+.shader-card[data-style='ink-engraving-shader'] .shader-card-text { align-self: start; width: fit-content; max-width: 100%; padding-right: 8px; background: #f4ebd9; }
+
+/* Pixel: stepped corners, a two-tone dither and no smooth movement */
+.shader-card[data-style='pixel-art-shader'] {
+  --p: 4px;
+  color: #ffe8a8;
+  background: #ff72b6;
+  padding: 12px;
+  clip-path: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+  animation-timing-function: steps(3);
+}
+.shader-card[data-style='pixel-art-shader']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--p);
+  background:
+    linear-gradient(#141640 0 70%, transparent 70%),
+    conic-gradient(#2a3a8c 25%, #141640 0 50%, #2a3a8c 0 75%, #141640 0) 0 0 / 8px 8px;
+}
+.shader-card[data-style='pixel-art-shader'] .shader-card-name { color: #63f2ee; font-family: var(--font-sans); font-size: 18px; text-shadow: 2px 2px 0 #7a1f7d; }
+.shader-card[data-style='pixel-art-shader'] .shader-card-material { text-shadow: 1px 1px 0 #141640, -1px -1px 0 #141640; }
+
+/* Knit: rows of V stitches with a felt patch sewn on top */
+.shader-card[data-style='knitted-wool-shader'] {
+  color: #4a1c10;
+  background-color: #a5362f;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='11'%3E%3Cg stroke-linecap='round' stroke-width='5'%3E%3Cpath d='M2.2 1.5 5.6 8M11.8 1.5 8.4 8M2.2 12.5 5.6 19M11.8 12.5 8.4 19M2.2 -9.5 5.6 -3M11.8 -9.5 8.4 -3' stroke='%23c9483e'/%3E%3C/g%3E%3Cpath d='M1.6 1.5 4.8 7.6M11.2 1.5 8 7.6' stroke='%23e0675a' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: 0 10px 24px rgb(10 14 50 / 0.55), inset 0 0 8px rgb(70 10 10 / 0.6);
+}
+.shader-card[data-style='knitted-wool-shader'] .shader-card-crop { border-radius: 12px 12px 0 0; }
+.shader-card[data-style='knitted-wool-shader'] .shader-card-text {
+  margin-top: 0;
+  padding: 12px 14px;
+  background: #f3e6d2;
+  border-radius: 0 0 12px 12px;
+  outline: 2px dashed #a5362f;
+  outline-offset: -6px;
+}
+
+/* Gouache: opaque paint with visible strokes, on paper with a brushed edge (the filter is in ShaderSections.jsx) */
+.shader-card[data-style='gouache-paint-shader'] { color: #3a2340; padding: 16px; }
+.shader-card[data-style='gouache-paint-shader']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    repeating-linear-gradient(172deg, rgb(255 250 240 / 0.5) 0 5px, transparent 5px 13px, rgb(221 95 60 / 0.13) 13px 17px, transparent 17px 29px),
+    linear-gradient(#fbe3c2, #f6bd98);
+  border: 6px solid #faf1e2;
+  filter: url(#gouache-edge);
+}
+.shader-card[data-style='gouache-paint-shader'] .shader-card-crop { filter: url(#gouache-edge); }
+.shader-card[data-style='gouache-paint-shader'] .shader-card-name { color: #a23418; }
+
+/* Riso: halftone shade and two inks printed slightly out of line */
+.shader-card[data-style='riso-print-shader'] {
+  color: #1f3fae;
+  background:
+    linear-gradient(120deg, #fffdf6 55%, transparent 100%),
+    radial-gradient(circle, #ff6b66 33%, transparent 36%) 0 0 / 6px 6px,
+    #fffdf6;
+  border: 2px solid #2450d0;
+  box-shadow: 5px 5px 0 #ffc93c, -3px -3px 0 #ff6b66;
+}
+.shader-card[data-style='riso-print-shader'] .shader-card-crop { width: 204px; }
+.shader-card[data-style='riso-print-shader'] .shader-card-name { text-shadow: 1.5px 1px 0 rgb(255 107 102 / 0.75); }
+
+/* Watercolour: rough white paper with washes that pool darker at their edges */
+.shader-card[data-style='watercolor-shader'] {
+  color: #15415f;
+  background:
+    radial-gradient(70% 60% at 100% 100%, transparent 62%, rgb(38 140 190 / 0.4) 68%, transparent 71%) 0 0 / 100% 100%,
+    radial-gradient(70% 60% at 100% 100%, rgb(74 178 214 / 0.55), rgb(74 178 214 / 0.3) 68%, transparent 69%),
+    radial-gradient(46% 38% at 0% 72%, rgb(232 92 120 / 0.4), rgb(232 92 120 / 0.22) 66%, transparent 68%),
+    #fdfcf7;
+  border-radius: 3px 8px 5px 10px / 9px 4px 10px 5px;
+  box-shadow: 0 12px 26px rgb(0 0 0 / 0.35);
+}
+.shader-card[data-style='watercolor-shader'] .shader-card-crop { border-radius: 14px 5px 18px 7px / 6px 16px 8px 14px; }
+.shader-card[data-style='watercolor-shader'] .shader-card-name { color: #c02c1c; }
+
+/* Clay: a fat rolled slab, lit from above, with thumb dents along the edge */
+.shader-card[data-style='stop-motion-clay-shader'] {
+  color: #4d1230;
+  padding: 14px;
+  border-radius: 26px 30px 24px 32px;
+  background:
+    radial-gradient(circle at 92% 88%, rgb(120 20 70 / 0.22) 0 9px, transparent 15px),
+    radial-gradient(circle at 80% 96%, rgb(120 20 70 / 0.16) 0 8px, transparent 14px),
+    #f7a6bd;
+  box-shadow: inset 0 5px 6px rgb(255 255 255 / 0.65), inset 0 -8px 10px rgb(160 40 90 / 0.45), 0 12px 20px rgb(30 60 90 / 0.45);
+}
+.shader-card[data-style='stop-motion-clay-shader'] .shader-card-crop { border-radius: 16px; box-shadow: 0 0 0 4px #ffd35c, inset 0 2px 5px rgb(0 0 0 / 0.3); }
+.shader-card[data-style='stop-motion-clay-shader'] .shader-card-text { padding: 2px 4px; }
+
+/* Paper craft: cut sheets stacked with a shadow under each, the top one deckled */
+.shader-card[data-style='paper-craft-shader'] { color: #17363f; padding: 14px; filter: drop-shadow(0 8px 8px rgb(0 20 30 / 0.5)); }
+.shader-card[data-style='paper-craft-shader']::before,
+.shader-card[data-style='paper-craft-shader']::after { content: ''; position: absolute; z-index: -2; inset: 0; background: #d8603c; transform: rotate(-2.2deg); box-shadow: 0 3px 6px rgb(0 0 0 / 0.35); }
+.shader-card[data-style='paper-craft-shader']::after { z-index: -1; background: linear-gradient(135deg, #fffaf0, #f1e4c8); transform: none; clip-path: polygon(0 2%, 9% 0, 24% 1.5%, 41% 0, 60% 1.4%, 78% 0, 100% 1.6%, 99% 22%, 100% 47%, 98.8% 71%, 100% 98%, 83% 100%, 62% 98.6%, 44% 100%, 21% 98.8%, 0 100%, 1.2% 74%, 0 51%, 1% 26%); }
+.shader-card[data-style='paper-craft-shader'] .shader-card-crop { width: 204px; box-shadow: 0 2px 5px rgb(0 0 0 / 0.4); }
+.shader-card[data-style='paper-craft-shader'] .shader-card-name { color: #1d7480; }
+
+/* Stained glass: panes of colour held in black lead, lit from behind */
+.shader-card[data-style='stained-glass-shader'] {
+  color: #fff6dc;
+  padding: 6px;
+  background: #0b0a10;
+  border-radius: 4px 4px 0 0;
+  box-shadow: 0 0 0 2px #3a3744, 0 0 34px rgb(255 120 170 / 0.45);
+}
+.shader-card[data-style='stained-glass-shader'] .shader-card-crop { width: 220px; border-radius: 2px 2px 0 0; }
+.shader-card[data-style='stained-glass-shader'] .shader-card-text {
+  margin-top: 6px;
+  padding: 12px;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+  background:
+    linear-gradient(64deg, transparent 77.6%, #0b0a10 78% 80%, transparent 80.4%),
+    linear-gradient(118deg, transparent 84%, #0b0a10 84.4% 86.4%, rgb(255 190 60 / 0.75) 86.8%),
+    radial-gradient(90% 120% at 20% 20%, #c22a66, #7a1650 70%);
+}
+.shader-card[data-style='stained-glass-shader'] .shader-card-name { color: #ffd76a; }
+
+/* Painted strokes: broad dabs of a flat brush, firelight on dark ground */
+.shader-card[data-style='painted-strokes-shader'] { color: #ffe9c8; padding: 14px; }
+.shader-card[data-style='painted-strokes-shader']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(96deg, rgb(255 132 40 / 0.9) 0 14%, transparent 15%) 0 100% / 100% 16px no-repeat,
+    repeating-linear-gradient(174deg, #2b1426 0 13px, #35192c 13px 22px, #241022 22px 37px, #3d1d2c 37px 45px);
+  clip-path: polygon(2% 3%, 34% 0, 36% 2%, 71% 0.5%, 97% 2%, 100% 17%, 98% 19%, 99.5% 48%, 97.5% 52%, 100% 83%, 96% 98%, 66% 100%, 63% 98%, 28% 99.5%, 1% 97%, 0 66%, 2% 62%, 0.5% 30%);
+}
+.shader-card[data-style='painted-strokes-shader'] .shader-card-crop { width: 204px; clip-path: polygon(1% 4%, 52% 0, 99% 3%, 100% 60%, 98% 98%, 40% 100%, 0 96%); }
+.shader-card[data-style='painted-strokes-shader'] .shader-card-name { color: #ff9a3c; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shader-card { animation: none; }
+}
