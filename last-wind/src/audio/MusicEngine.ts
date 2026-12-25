@@ -23,7 +23,8 @@ import {
   releaseWhenDone,
   semitones,
 } from './graph';
-import type { MusicPreset } from './presets';
+import { Players } from './Players';
+import type { MusicPreset, ScorePart } from './presets';
 
 interface PadVoice {
   readonly a: OscillatorNode;
@@ -66,6 +67,7 @@ export class MusicEngine {
   private readonly echoIn: GainNode;
 
   private preset: MusicPreset | null = null;
+  private readonly players: Players;
 
   /** Current / target intensity, moved linearly so a blend takes exactly `blendSeconds`. */
   intensity = 0;
@@ -79,6 +81,18 @@ export class MusicEngine {
   private step = 4;
 
   constructor(private readonly g: AudioGraph) {
+    this.players = new Players(
+      g,
+      (frequency, at, velocity) => this.preset && this.pluck(frequency, at, velocity, rand(-0.25, 0.25), this.preset),
+      (seconds) => {
+        if (this.chord !== 0) {
+          this.chord = 0;
+          this.voiceChord(false);
+        }
+        this.chordTimer = Math.max(this.chordTimer, seconds);
+        this.phraseTimer = Math.max(this.phraseTimer, seconds);
+      },
+    );
     this.padOut = gain(g, 1);
     this.padOut.connect(g.music);
     const padSend = gain(g, 0.55);
@@ -170,7 +184,8 @@ export class MusicEngine {
     return this.preset ? this.preset.root : 146.83;
   }
 
-  setPreset(preset: MusicPreset): void {
+  /** `part`: who plays besides the pads and the bells. Null for nobody. */
+  setPreset(preset: MusicPreset, part: ScorePart | null = null): void {
     if (this.preset === preset) return;
     const first = this.preset === null;
     this.preset = preset;
@@ -179,6 +194,7 @@ export class MusicEngine {
     this.phraseTimer = Math.min(this.phraseTimer, rand(3, 6));
     this.step = preset.scale.length; // start an octave up, mid-range
     this.voiceChord(first);
+    this.players.setPart(part, preset.root);
   }
 
   setIntensity(intensity: number, blendSeconds: number): void {
@@ -243,6 +259,8 @@ export class MusicEngine {
       const cut = (260 + (p.padCut - 260) * level) * (0.9 + 0.16 * Math.sin(time * 0.21 + i));
       approach(v.lp.frequency, cut, now, 0.5);
     }
+
+    this.players.update(now, dt, level, p.chords[this.chord]);
 
     // Plucked voice.
     const pluckPresence = smooth(0.58, 0.85, level);
@@ -332,6 +350,7 @@ export class MusicEngine {
   }
 
   dispose(): void {
+    this.players.dispose();
     for (const source of this.sources) {
       try {
         source.stop();

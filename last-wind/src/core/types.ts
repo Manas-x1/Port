@@ -183,6 +183,8 @@ export interface IInput {
 // ------------------------------------------------------------------- player
 
 export type PlayerState = 'lying' | 'waking' | 'idle' | 'walk' | 'run' | 'inspect' | 'stumble';
+/** How the body is carried when something other than his legs is moving him. */
+export type Carriage = 'none' | 'glide' | 'hang' | 'slide' | 'shove' | 'fall' | 'climb';
 export type PlayerAction = 'wake' | 'inspect' | 'stumble' | 'look-around' | 'kneel' | 'reach' | 'raise-hand';
 
 export interface IPlayer extends Updatable {
@@ -209,6 +211,17 @@ export interface IPlayer extends Updatable {
   readonly airborne: boolean;
   /** Throws the explorer upward at `up` m/s (works in the air too). */
   leap(up: number): void;
+  /** Extra ground velocity in m/s (x, z): wind that shoves, sand that runs. The chapter sets it every frame. */
+  readonly push: THREE.Vector3;
+  /** Hands on something that only goes one way (a capstan bar): any direction pressed walks him along this. Null = free. */
+  guide: THREE.Vector3 | null;
+  /** Body carriage; in the air and on a tether it is chosen by itself unless the chapter sets one. */
+  carriage: Carriage;
+  /** Hangs him on a line of `length` metres from `anchor`; null lets go, and he keeps his momentum. */
+  tether: { anchor: THREE.Vector3; length: number } | null;
+  /** Ledges up to this many metres are climbed by walking (or falling short) into them. 0 = none. */
+  climb: number;
+  readonly climbing: boolean;
   /** 0..1: how hard the weather is. Above 0.5 the explorer keeps a raised arm over the visor. Set by the chapter. */
   stormExposure: number;
   teleport(position: THREE.Vector3, heading: number): void;
@@ -305,10 +318,16 @@ export interface ICloth extends Updatable {
   worn: boolean;
   /** While worn: the hem is caught on this point and the cape is stretched tight to it. */
   snag: THREE.Vector3 | null;
-  /** 0 whole, 1 ripped across the middle (the lower half is gone). */
+  /** 0 whole; in between, a rip running in from one side; 1 ripped across (the lower half is gone). */
   torn: number;
+  /** What the journey has left on it: bit n = the scrap of chapter n + 1 is sewn on. */
+  patches: number;
+  /** How many chapters it has been through (0..7): burns, dyed hem, the mended seam, seed fluff, oil. */
+  wear: number;
   /** 0..1 gathered wind; the cloth glows and billows with it. */
   charge: number;
+  /** How large the fabric is; 1 = a cape. Change it slowly: the cloth grows into it (a sail). */
+  size: number;
   /** Hard placement (chapter load / restore only — never during play). */
   placeAt(position: THREE.Vector3): void;
   /**
@@ -442,7 +461,8 @@ export type SoundId =
   | 'door' // a great door opening
   | 'pipe' // a single breathy organ-pipe / flute-stone note (pitched)
   | 'vessel-wake' // the alien ship coming alive
-  | 'launch'; // departure
+  | 'launch' // departure
+  | 'thunder'; // far off, in the storm
 
 export interface IAudio extends Updatable {
   /** Must be called from a user gesture. Safe to call repeatedly. */
@@ -475,6 +495,8 @@ export interface TriggerZone {
   id: string;
   center: THREE.Vector3;
   radius: number;
+  /** Where floors lie above each other: it only counts within this many metres above or below the centre. */
+  reach?: number;
 }
 
 /** What a full-screen fade is made of. */
@@ -566,6 +588,7 @@ export interface UICallbacks {
   onResume(): void;
   onRestartChapter(): void;
   onQuitToMenu(): void;
+  onPhoto(): void;
   onSettingsChanged(settings: Settings): void;
 }
 

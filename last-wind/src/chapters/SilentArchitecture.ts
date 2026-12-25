@@ -3,6 +3,7 @@
  * No wind: the cloth falls. The explorer picks it up and wears it, and from then on they are two:
  * fountains of air fill the cloth, and the gathered wind carries him over the gaps, turns an old sail
  * and, at the last door, holds the second handle. Those who came alone are still here.
+ * On the way: a floor where only the lit stones hold, a drop to swing across, a road made of banners.
  */
 import * as THREE from 'three';
 import type {
@@ -21,6 +22,11 @@ import { TAU, clamp01, createRng, easeInOutCubic } from '../core/math';
 import { PALETTE } from '../core/palette';
 import { ATMOSPHERE_PRESETS, sunDirection } from '../effects/AtmospherePresets';
 import { chapterCard } from '../narrative/cards';
+import { instanceModel, type ModelPlacement } from '../world/ModelLibrary';
+import { BannerRoad } from '../world/BannerRoad';
+import { HookSwing } from '../world/CapeFlight';
+import { createScrap } from '../world/CapeHistory';
+import { LitSlabs } from '../world/LitSlabs';
 import { createLightWall } from '../world/props/LightWall';
 import { bake, column, createWindFountain, deadCloth, hook, part, skeleton, stoneMaterial, tapered, type WindFountain } from '../world/props/TempleProps';
 
@@ -33,30 +39,43 @@ const FLOORS: readonly (readonly [number, number, number, number, number])[] = [
   [-16, 16, 28, -30, 0],
   [-16, 16, -39, -70, 0],
   [-3.2, 3.2, -70, -81, 0],
-  [-14, 14, -81, -100, 0],
-  [-14, 14, -100, -116, 3.2],
-  [-14, 14, -116, -132, 6.4],
-  [-3.6, 3.6, -141, -148, 6.4],
-  [2, 9.5, -158, -166, 6.4],
-  [-5, 2.5, -176, -183, 6.4],
-  [-16, 16, -193, -228, 6.4],
+  [20.5, 25, -51, -56, 1.6],
+  [-14, 14, -100, -103, 1.6],
+  [-14, 14, -103, -116, 3.2],
+  [-14, 14, -116, -119, 4.8],
+  [-14, 14, -119, -132, 6.4],
+  [-5, 5, -184, -193, 6.4],
+  [-5, 4, -245, -252, 6.4],
+  [-16, 16, -262, -297, 6.4],
 ];
+/** The hall after the causeway: loose stones, most of them waiting to fall. [row, column] of the good ones. */
+const HALL = { x: -14, z: -81, columns: 7, rows: 5, width: 4, depth: 3.8 };
+const LIT: readonly (readonly [number, number])[] = [[0, 3], [1, 3], [1, 2], [1, 1], [2, 1], [3, 1], [3, 2], [3, 3], [3, 4], [4, 4]];
+/** Hooks over the long drop. */
+const HOOKS = [new THREE.Vector3(0, 15.4, -141.5), new THREE.Vector3(1.6, 17.4, -154), new THREE.Vector3(-1.4, 17.8, -166.5), new THREE.Vector3(0.4, 16.8, -178)];
+/** The banners: from the island to the next one. */
+const ROAD = { z: -193, count: 8, length: 6.5, width: 4.6 };
+const HORN = { x: 3.9, z: -190.4 };
+/** He can pull himself up a step this high. */
+const CLIMB = 1.75;
 /** The west wall and its windows. */
 const WALL_X = -18.2;
 const BAY = 13;
-const BAYS = 20;
+const BAYS = 25;
+/** Bays without a window: the hall of loose stones is lit another way. */
+const BLIND = [8, 9];
 const WINDOW = { half: 2.5 };
 const wallBase = (z: number): number => (z < -112 ? 6.4 : z < -97 ? 3.2 : 0);
-const FOUNTAINS: readonly (readonly [number, number])[] = [[-6, -21], [7, -46], [0, -88], [-7, -124], [6, -162], [0, -201]];
+const FOUNTAINS: readonly (readonly [number, number])[] = [[-6, -21], [7, -46], [0, -76.5], [-7, -124], [-1.6, -188], [-1, -248.4], [0, -270]];
 const SAIL = { x: -8.5, z: -62 };
 const GATE_Z = -70.5;
-const HANDLE = { x: -8.5, z: -219 };
-const FAR_HANDLE = { x: 8.5, z: -219 };
-const DOOR = { z: -227.4, half: 4 };
+const HANDLE = { x: -8.5, z: -288 };
+const FAR_HANDLE = { x: 8.5, z: -288 };
+const DOOR = { z: -296.4, half: 4 };
 const MAX_CHARGES = 3;
-/** Upward speed of one leap (about 4 m), and the fastest fall while gliding. */
+/** Upward speed of one leap (about 4 m), and the fastest fall while gliding: still air holds him up less than wind. */
 const LEAP = 11.6;
-const GLIDE = 1.7;
+const GLIDE = 2.6;
 
 const SAY = {
   still: 'No wind in here. Not a breath.',
@@ -67,6 +86,11 @@ const SAY = {
   leap: 'Space to leap. Hold it to glide.',
   empty: 'No wind left in it.',
   sail: 'An old sail. It wants wind.',
+  hall: 'Most of this floor is waiting to fall. The light knows which part is not.',
+  hook: 'Up there. The cape could catch that. Hold Space.',
+  banners: 'Old banners, on a line. They only want wind.',
+  run: 'Go. Before it runs out.',
+  stir: 'It moved. Only a little. As if it knew us.',
   second: 'Tried to cross alone.',
   third: 'So close to the other side.',
   last: 'One hand on this handle. They could never reach the other.',
@@ -124,6 +148,14 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
   // ------------------------------------------------------------ masonry
   const rng = createRng(3303);
   const still = new THREE.Group();
+  /** Uses the Blender model for all of `places` at once; false = none was made, build it here instead. */
+  const useModel = (id: string, places: readonly ModelPlacement[]): boolean => {
+    const copies = instanceModel(id, places);
+    if (!copies) return false;
+    group.add(copies.group);
+    disposables.push(copies);
+    return true;
+  };
   const stone = stoneMaterial(0x8b7f93);
   const stoneDark = stoneMaterial(0x6a5f78);
   const tiles = [stoneMaterial(0x94889a), stoneMaterial(0x8e8295), stoneMaterial(0x9b8f9f)];
@@ -186,7 +218,7 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
     arch.lineTo(hw, 10);
     arch.lineTo(hw, 1.1);
     arch.closePath();
-    bay.holes.push(arch);
+    if (!BLIND.includes(i)) bay.holes.push(arch);
     const slab = part(new THREE.ExtrudeGeometry(bay, { depth: 2.2, bevelEnabled: false }), stone, WALL_X - 2.2, base, windowAt(i));
     slab.rotation.y = Math.PI / 2;
     still.add(slab);
@@ -199,8 +231,8 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
     [-11.5, 14.5, 19, false], [-11.5, 1.5, 19, false], [-11.5, -11.5, 19, false], [-11.5, -24.5, 19, false],
     [12.5, 14.5, 5, true], [12.5, -11.5, 3.4, true],
     [-11.5, -50.5, 19, false], [-11.5, -63.5, 19, false], [12.5, -60, 4.4, true],
-    [-11, -89.5, 19, false], [11, -93, 3.2, true], [-11, -109, 16, false],
-    [-12.5, -206.5, 19, false], [12.5, -209, 4.6, true],
+    [-11, -109, 16, false],
+    [-12.5, -275.5, 19, false], [12.5, -278, 4.6, true],
   ];
   // What is left of the beams they carried.
   for (const [za, zb] of [[14.5, 1.5], [-11.5, -24.5], [-50.5, -63.5]]) {
@@ -210,17 +242,29 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
   for (const [x, z, yaw, length] of [[7, 6, 0.5, 8], [9, -53, -0.7, 5]] as const) {
     const drum = part(new THREE.CylinderGeometry(0.95, 1.05, length, 8), stone, x, 0.85, z);
     drum.rotation.set(Math.PI / 2, 0, yaw);
-    still.add(drum);
+    if (!useModel('ch3/drum', [{ position: at(x, z), rotation: -yaw, scale: new THREE.Vector3(1, 1, length / 8) }])) still.add(drum);
     for (let k = -1; k <= 1; k++) addCircle(`drum${x}${k}`, x - Math.sin(yaw) * k * length * 0.35, z + Math.cos(yaw) * k * length * 0.35, 1.1, 1.9);
   }
+  /** The models are 19 m (whole) and 4.4 m (broken) tall; the broken ones are each turned to show another face. */
+  const columnModels = (broken: boolean): boolean =>
+    useModel(
+      broken ? 'ch3/column-broken' : 'ch3/column',
+      columns
+        .filter((c) => c[3] === broken)
+        .map(([x, z, h], i) => ({ position: at(x, z), rotation: broken ? i * Math.PI * 0.5 : 0, scale: new THREE.Vector3(1, h / (broken ? 4.4 : 19), 1) })),
+    );
+  const wholeColumns = columnModels(false);
+  const brokenColumns = columnModels(true);
   columns.forEach(([x, z, h, broken], i) => {
-    const c = column(h, stone, bronze, broken);
-    c.position.set(x, floorAt(x, z), z);
-    still.add(c);
+    if (!(broken ? brokenColumns : wholeColumns)) {
+      const c = column(h, stone, bronze, broken);
+      c.position.set(x, floorAt(x, z), z);
+      still.add(c);
+    }
     addCircle(`column${i}`, x, z, 1.9, floorAt(x, z) + h);
   });
   // Broken columns rising out of the dark beside the floors.
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 21; i++) {
     const east = i % 2 === 1;
     const h = 30 + rng() * 16;
     still.add(part(new THREE.CylinderGeometry(1.5, 2.4, h, 8), stone, east ? 21 + rng() * 20 : 24 + rng() * 30, PIT + h / 2, 12 - i * 15));
@@ -233,7 +277,22 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
     addBox(`doorwall${s}`, s * (DOOR.half + 7), DOOR.z - 2.4, 7, 2.5, 40);
   }
   still.add(part(new THREE.BoxGeometry(10.4, 1.3, 2), stone, 0, 7.5, GATE_Z), part(tapered(9, 5, 8.6, 4.4, 20), stone, 0, 20.6, DOOR.z - 2.4));
-  addBox('westwall', WALL_X + 0.6, -100, 1.1, 140, 30);
+  addBox('westwall', WALL_X + 0.6, -135, 1.1, 178, 30);
+  // Stone beams across the long drop, a chain from each, a hook on each chain.
+  for (const h of HOOKS) {
+    still.add(part(new THREE.BoxGeometry(46, 1.5, 1.7), stone, 4, 26.5, h.z), part(new THREE.BoxGeometry(46, 0.5, 2.2), stoneDark, 4, 27.4, h.z));
+    still.add(part(new THREE.CylinderGeometry(0.05, 0.05, 26 - h.y, 5), bronze, h.x, (26 + h.y) / 2 + 0.3, h.z - 0.02), hook(bronze, h.x, h.y + 0.62, h.z - 0.85, 0.9));
+    for (let k = 0; k < 9; k++) {
+      const link = part(new THREE.TorusGeometry(0.13, 0.035, 4, 7), bronze, h.x, h.y + 0.9 + k * 1.15, h.z - 0.02);
+      link.rotation.y = k % 2 ? Math.PI / 2 : 0;
+      still.add(link);
+    }
+  }
+  // The horn that feeds the banners.
+  const horn = part(new THREE.CylinderGeometry(0.72, 0.2, 1.5, 10, 1, true).rotateX(1.15), bronze, HORN.x, 7.75, HORN.z + 0.35);
+  (horn.material as THREE.Material).side = THREE.DoubleSide;
+  still.add(horn, part(tapered(0.75, 0.75, 0.42, 0.42, 1.3), stoneDark, HORN.x, 6.4, HORN.z - 0.3));
+  addCircle('horn', HORN.x, HORN.z - 0.1, 0.55, 8.4);
   for (const p of [HANDLE, FAR_HANDLE]) {
     still.add(part(tapered(0.9, 0.9, 0.55, 0.55, 2.3), stoneDark, p.x, 6.4, p.z), hook(bronze, p.x, 8.35, p.z, 0.62));
     addCircle(`handle${p.x}`, p.x, p.z, 0.6, 8.8);
@@ -241,16 +300,20 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
 
   // ---------------------------------------------------------- the fallen
   const bones = (pose: 'sitting' | 'reaching', x: number, z: number, heading: number): void => {
+    if (useModel(`shared/skeleton-${pose}`, [{ position: at(x, z), rotation: heading }])) return;
     const s = skeleton(pose, bone, gear);
     s.position.copy(at(x, z));
     s.rotation.y = heading;
     still.add(s);
   };
+  /** The cloths of the dead, and how far through its one small movement each of them is. */
+  const stirring: { mesh: THREE.Mesh; rest: Float32Array; hanging: boolean; clock: number }[] = [];
   const cloth = (seed: number, color: number, x: number, y: number, z: number, yaw: number, hanging = false): void => {
     const c = deadCloth(seed, color, hanging);
     c.position.set(x, y, z);
     c.rotation.y = yaw;
     group.add(c);
+    stirring.push({ mesh: c, rest: (c.geometry.getAttribute('position').array as Float32Array).slice(), hanging, clock: -1 });
     disposables.push({ dispose: () => (c.geometry.dispose(), (c.material as THREE.Material).dispose()) });
   };
   // One sat down before the first gap. The cloth is across it, where it blew without them.
@@ -259,14 +322,14 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
   // One lies reaching over the next drop; one of their cloths hangs where no one could get it.
   bones('reaching', -4.5, -130.2, NORTH + 0.2);
   cloth(2, 0x2f6a6a, -11.5, 8.7, -49.55, 0, true);
-  cloth(3, 0x2f6a6a, 3, 6.42, -118.5, 2.1);
+  cloth(3, 0x2f6a6a, 3, 6.42, -122.5, 2.1);
   // One made it as far as the third island.
-  bones('reaching', -2.2, -181.4, NORTH - 0.25);
-  cloth(4, 0x6c4a86, 7.6, 6.42, -160, 0.4);
+  bones('reaching', -3.2, -250.4, NORTH - 0.25);
+  cloth(4, 0x6c4a86, 2, 6.42, -247.4, 0.4);
   // The last has a hand at the near handle and the other stretched toward the far one.
   bones('reaching', HANDLE.x + 0.9, HANDLE.z + 0.7, Math.PI / 2);
-  bones('sitting', 10.4, -204, -0.9);
-  cloth(5, 0x9c9a86, 3.2, 6.42, -213, 1.2);
+  bones('sitting', 10.4, -273, -0.9);
+  cloth(5, 0x9c9a86, 3.2, 6.42, -282, 1.2);
 
   const baked = bake(still);
   group.add(baked.group);
@@ -275,8 +338,8 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
   // ------------------------------------------------------------- light
   const ivory = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffdcae).multiplyScalar(1.15), toneMapped: false, side: THREE.DoubleSide, fog: false });
   // The evening outside, seen through every window.
-  const skyPlane = new THREE.Mesh(new THREE.PlaneGeometry(320, 60).rotateY(Math.PI / 2), ivory);
-  skyPlane.position.set(WALL_X - 16, 14, -105);
+  const skyPlane = new THREE.Mesh(new THREE.PlaneGeometry(420, 60).rotateY(Math.PI / 2), ivory);
+  skyPlane.position.set(WALL_X - 16, 14, -140);
   group.add(skyPlane);
   disposables.push({ dispose: () => (skyPlane.geometry.dispose(), ivory.dispose()) });
   // One travelling light serves whichever fountain is nearest.
@@ -289,6 +352,7 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
   const beamFade: number[] = [];
   const ray = SUN.clone().negate();
   for (let i = 0; i < BAYS; i++) {
+    if (BLIND.includes(i)) continue;
     const z = 21 - i * BAY;
     const base = wallBase(z);
     const rim: THREE.Vector3[] = [[-1, 1.1], [-1, 10], [-0.72, 12.2], [0, 13.8], [0.72, 12.2], [1, 10], [1, 1.1]].map(
@@ -322,7 +386,7 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
   disposables.push({ dispose: () => (beamGeometry.dispose(), beamMaterial.dispose()) });
 
   // Mist in the depths, so the drop reads as height and not as black.
-  const mistGeometry = new THREE.PlaneGeometry(260, 420).rotateX(-Math.PI / 2);
+  const mistGeometry = new THREE.PlaneGeometry(260, 520).rotateX(-Math.PI / 2);
   const mistMaterial = new THREE.ShaderMaterial({
     vertexShader: 'varying vec2 vXZ; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vXZ = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec2 vXZ;
@@ -338,7 +402,7 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
   });
   for (let i = 0; i < 5; i++) {
     const mist = new THREE.Mesh(mistGeometry, mistMaterial);
-    mist.position.set(20, -7 - i * 4.5, -105);
+    mist.position.set(20, -7 - i * 4.5, -140);
     mist.renderOrder = 1 + (4 - i) * 0.1;
     group.add(mist);
   }
@@ -382,6 +446,15 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
     disposables.push(prop);
     return { prop, x, z, flow: 0 };
   });
+
+  const slabs = new LitSlabs({ ...HALL, y: 0, safe: LIT, wallX: WALL_X, ray, colors: [0x7f748c, 0x776c85, 0x867b91], foot: PIT });
+  const roadBronze = new THREE.MeshStandardMaterial({ color: 0x8a6c3c, roughness: 0.62, flatShading: true });
+  const road = new BannerRoad(new THREE.Vector3(0, 6.4, ROAD.z), ROAD.count, ROAD.length, ROAD.width, [0x8f5a3c, 0x9a7a3c, 0x4d6a72, 0x7b4d63], roadBronze);
+  const swing = new HookSwing(ctx, group, HOOKS);
+  const scrap = createScrap(ctx, 3, new THREE.Vector3(22.8, 3.1, -53.6));
+  group.add(slabs.group, road.group, scrap.object);
+  disposables.push(slabs, road, swing, scrap, roadBronze);
+  const groundAt = (x: number, z: number): number => Math.max(floorAt(x, z), slabs.topAt(x, z), road.topAt(x, z));
 
   const movingStone = stoneMaterial(0x8d84a8);
   const movingGeometry: THREE.BufferGeometry[] = [];
@@ -441,6 +514,9 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
     started: false,
     /** The cloth is away holding the far handle. */
     lent: false,
+    blown: false,
+    stirred: false,
+    stirSaid: 0,
   };
   /** Where a fall brings him back: the last fountain he stood in. */
   const checkpoint = spawnPosition.clone();
@@ -470,6 +546,22 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
     enabled: false,
     once: false,
     onInteract: (c) => spend(c, 'ch3-door-open'),
+  };
+  const hornInteract: Interactable = {
+    id: 'ch3-horn',
+    position: new THREE.Vector3(HORN.x, 7.5, HORN.z),
+    radius: 2.5,
+    enabled: false,
+    once: false,
+    onInteract: (c) => {
+      if (state.charges < 1) return say(SAY.empty, 3);
+      state.charges -= 1;
+      road.blow();
+      c.audio.play('gust', { position: c.player.position, volume: 0.9 });
+      c.audio.play('cloth-snap', { position: c.player.position, volume: 0.6 });
+      if (!state.blown) say(SAY.run, 3);
+      state.blown = true;
+    },
   };
 
   const kneeling = new THREE.Vector3();
@@ -534,6 +626,9 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
         { type: 'music', intensity: 0.35, blend: 5 },
       ],
     },
+    { id: 'ch3-hall', when: { type: 'zone', id: 'ch3-hall' }, do: [line(SAY.hall, 6)] },
+    { id: 'ch3-hook', when: { type: 'zone', id: 'ch3-hook' }, do: [line(SAY.hook, 6)] },
+    { id: 'ch3-banners', when: { type: 'zone', id: 'ch3-banners' }, do: [line(SAY.banners, 5)] },
     { id: 'ch3-bones-2', when: { type: 'zone', id: 'ch3-second' }, do: [line(SAY.second)] },
     { id: 'ch3-bones-3', when: { type: 'zone', id: 'ch3-third' }, do: [line(SAY.third)] },
     {
@@ -584,7 +679,7 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
     },
   ];
 
-  const terrain: ITerrain = { heightAt: floorAt, normalAt: (_x, _z, out) => out.set(0, 1, 0), surfaceAt: () => 'stone' };
+  const terrain: ITerrain = { heightAt: groundAt, normalAt: (_x, _z, out) => out.set(0, 1, 0), surfaceAt: () => 'stone' };
   ctx.player.ledges = true;
 
   /** Off the edge: a short dark, and back to the last fountain with the cloth full. */
@@ -595,6 +690,7 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
     ctx.player.teleport(checkpoint, NORTH);
     ctx.camera.snap();
     if (ctx.story.getFlag('ch3-worn')) state.charges = MAX_CHARGES;
+    slabs.reset();
     ctx.player.controlEnabled = true;
     state.falling = false;
     await ctx.ui.fadeTo(0, 0.6);
@@ -609,6 +705,8 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
       state.started = true;
       // Continue: the furthest fountain already behind him.
       for (const f of fountains) if (f.z > p.z - 2) checkpoint.copy(at(f.x, f.z));
+      // a journey saved before the halls grew can point at thin air
+      if (floorAt(p.x, p.z) === PIT) ctx.player.teleport(checkpoint, NORTH);
       if (story.hasMilestone('ch3-robed')) state.charges = MAX_CHARGES;
     }
     // read from the cloth itself: a save made while it was still falling never hears it land
@@ -652,7 +750,9 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
 
     // ---- leap and glide
     const carried = worn && !state.lent;
-    if (carried && player.controlEnabled && ctx.input.jumpPressed) {
+    player.climb = worn ? CLIMB : 0;
+    swing.update(dt, elapsed, carried);
+    if (carried && player.controlEnabled && !swing.held && !player.climbing && ctx.input.jumpPressed) {
       if (state.charges > 0) {
         state.charges--;
         player.leap(LEAP);
@@ -670,6 +770,50 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
       w.position.set(p.x, p.y + 0.55 + i * 0.42 + 0.06 * Math.sin(elapsed * 2 + i), p.z);
       w.rotation.y = elapsed * (2.1 + i * 0.3) + i * 2.1;
     });
+
+    // ---- loose stones, banners, and what is left of the others
+    slabs.update(dt, elapsed, p, !player.airborne);
+    if (slabs.event === 1) ctx.audio.play('metal-creak', { position: slabs.where, volume: 0.5, pitch: -7 });
+    if (slabs.event === 2) ctx.audio.play('stone-grind', { position: slabs.where, volume: 0.7 });
+    road.update(dt, elapsed);
+    hornInteract.enabled = worn;
+    scrap.update(dt, elapsed);
+    for (const s of stirring) {
+      const at3 = s.mesh.position;
+      if (s.clock < 0) {
+        if (!worn || Math.hypot(at3.x - p.x, at3.z - p.z) > 4.6 || Math.abs(at3.y - p.y) > 5) continue;
+        s.clock = 0;
+        ctx.audio.play('cloth-release', { position: at3, volume: 0.3 });
+        if (!state.stirred) {
+          state.stirred = true;
+          state.stirSaid = 1.6;
+        }
+      }
+      if (s.clock > 4) continue;
+      s.clock += dt;
+      // one breath: it lifts, leans toward the living cloth, and lies down again
+      const t = Math.min(1, s.clock / 3.6);
+      const breath = Math.sin(Math.PI * Math.pow(t, 0.7)) ** 2;
+      const turn = Math.atan2(p.x - at3.x, p.z - at3.z) - s.mesh.rotation.y;
+      const lx = Math.sin(turn);
+      const lz = Math.cos(turn);
+      const pos = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const x = s.rest[i * 3];
+        const y = s.rest[i * 3 + 1];
+        const z = s.rest[i * 3 + 2];
+        const free = s.hanging ? Math.min(1, -y / 2.2) : Math.min(1, z / 2 + 0.5);
+        const wave = Math.sin(elapsed * 6 - free * 4 + x * 3);
+        const lift = breath * free * free;
+        pos.setXYZ(i, x + lift * (0.55 * lx + 0.06 * wave), y + lift * (s.hanging ? 0.3 : 0.7) + lift * 0.1 * wave, z + lift * (0.55 * lz));
+      }
+      pos.needsUpdate = true;
+      s.mesh.geometry.computeVertexNormals();
+    }
+    if (state.stirSaid > 0) {
+      state.stirSaid -= dt;
+      if (state.stirSaid <= 0) say(SAY.stir, 5);
+    }
 
     // ---- the causeway gate and the last door
     const open = story.getFlag('ch3-gate-open');
@@ -711,26 +855,32 @@ export const createSilentArchitecture: ChapterFactory = (ctx): ChapterInstance =
     windProfile: STILL,
     windZones: [],
     atmosphere: ATMOSPHERE,
-    interactables: [clothInteract, sailInteract, handleInteract],
+    interactables: [clothInteract, sailInteract, handleInteract, hornInteract, scrap.interactable],
     zones: [
       { id: 'ch3-first', center: at(-10, -11), radius: 5 },
       { id: 'ch3-sail', center: at(SAIL.x, SAIL.z), radius: 5 },
       { id: 'ch3-second', center: at(-4.5, -129), radius: 4.5 },
-      { id: 'ch3-third', center: at(-1.5, -180), radius: 4 },
+      { id: 'ch3-hall', center: at(0, -78), radius: 4 },
+      { id: 'ch3-hook', center: at(0, -130), radius: 7 },
+      { id: 'ch3-banners', center: at(0, -188), radius: 5 },
+      { id: 'ch3-third', center: at(-1.5, -249), radius: 4 },
       { id: 'ch3-last', center: at(HANDLE.x, HANDLE.z), radius: 5 },
-      { id: 'ch3-exit', center: at(0, -224), radius: 3.2 },
+      { id: 'ch3-exit', center: at(0, -293), radius: 3.2 },
     ],
     storyBeats,
     cameraFraming: { distance: 40, pitch: THREE.MathUtils.degToRad(27) },
     cameraInterests: [
-      { id: 'ch3-crossing', position: at(6, -162, 2), radius: 34, weight: 0, framing: { distance: 52, pitch: THREE.MathUtils.degToRad(36) } },
-      { id: 'ch3-door', position: at(0, -220, 6), radius: 24, weight: 0.25, framing: { distance: 46, pitch: THREE.MathUtils.degToRad(22) } },
+      { id: 'ch3-hall', position: new THREE.Vector3(0, 0, -90), radius: 16, weight: 0, framing: { distance: 44, pitch: THREE.MathUtils.degToRad(42) } },
+      { id: 'ch3-crossing', position: new THREE.Vector3(0, 9, -158), radius: 32, weight: 0, framing: { distance: 46, pitch: THREE.MathUtils.degToRad(24) } },
+      { id: 'ch3-road', position: new THREE.Vector3(0, 7, -219), radius: 34, weight: 0, framing: { distance: 44, pitch: THREE.MathUtils.degToRad(34) } },
+      { id: 'ch3-door', position: at(0, -289, 6), radius: 24, weight: 0.25, framing: { distance: 46, pitch: THREE.MathUtils.degToRad(22) } },
     ],
-    bounds: { minX: -40, maxX: 40, minZ: -260, maxZ: 27 },
+    bounds: { minX: -40, maxX: 40, minZ: -330, maxZ: 27 },
     update,
     dispose(): void {
       ctx.player.ledges = false;
       ctx.player.fallLimit = 60;
+      ctx.player.climb = 0;
       ctx.cloth.worn = false;
       ctx.cloth.charge = 0;
       for (const id of colliderIds) ctx.collision.remove(id);

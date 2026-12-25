@@ -573,7 +573,7 @@ export class StoryManager implements IStory {
           this.inside.delete(zone.id);
           this.ctx.events.emit('zone:exit', { id: zone.id });
         }
-      } else if (distanceSq <= zone.radius * zone.radius) {
+      } else if (distanceSq <= zone.radius * zone.radius && (zone.reach === undefined || Math.abs(position.y - zone.center.y) <= zone.reach)) {
         this.inside.add(zone.id);
         this.ctx.events.emit('zone:enter', { id: zone.id });
         if (generation !== this.generation) return; // a listener changed chapter

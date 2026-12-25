@@ -8,7 +8,7 @@
  * live in sibling files (ExplorerRig, ExplorerAnimator, FabricChains, FootFx).
  */
 import * as THREE from 'three';
-import type { GameContext, IPlayer, ITerrain, PlayerAction, PlayerState, SurfaceType } from '../core/types';
+import type { Carriage, GameContext, IPlayer, ITerrain, PlayerAction, PlayerState, SurfaceType } from '../core/types';
 import { PLAYER_SPEED } from '../core/defaults';
 import { angleDelta, clamp, clamp01, createRng, damp, easeInOutCubic, headingFromXZ, lerp, smoothstep } from '../core/math';
 import { ExplorerRig } from './ExplorerRig';
@@ -135,6 +135,20 @@ export class Player implements IPlayer, FacingCapable {
   stormExposure = 0;
   ledges = false;
   fallLimit = 60;
+  readonly push = new THREE.Vector3();
+  carriage: Carriage = 'none';
+  climb = 0;
+  guide: THREE.Vector3 | null = null;
+  private tetherValue: { anchor: THREE.Vector3; length: number } | null = null;
+  private readonly swingVelocity = new THREE.Vector3();
+  private readonly swingArm = new THREE.Vector3();
+  /** Speed he was thrown at (a let-go swing, the foot of a slide); bleeds away in the air. */
+  private flung = 0;
+  private climbPress = 0;
+  private climbTime = -1;
+  private climbSeconds = 1;
+  private readonly climbFrom = new THREE.Vector3();
+  private readonly climbTo = new THREE.Vector3();
   private airborneValue = false;
   private fallSpeed = 0;
   /** What the feet see: never far below the body at a ledge, and nothing at all in the air. */
@@ -191,6 +205,31 @@ export class Player implements IPlayer, FacingCapable {
     this.fallSpeed = -up;
   }
 
+  get climbing(): boolean {
+    return this.climbTime >= 0;
+  }
+
+  get tether(): { anchor: THREE.Vector3; length: number } | null {
+    return this.tetherValue;
+  }
+
+  set tether(line: { anchor: THREE.Vector3; length: number } | null) {
+    if (line === this.tetherValue) return;
+    if (line) {
+      if (!this.tetherValue) this.swingVelocity.copy(this.velocity);
+      this.airborneValue = true;
+      this.climbTime = -1;
+    } else {
+      const v = this.swingVelocity;
+      const across = Math.hypot(v.x, v.z);
+      this.moveSpeed = across;
+      this.flung = across;
+      if (across > 1) this.headingValue = headingFromXZ(v.x, v.z);
+      this.fallSpeed = -v.y;
+    }
+    this.tetherValue = line;
+  }
+
   get resting(): boolean {
     return this.bodyAction === 'sit' && this.actionTime >= SIT_DOWN * 0.6 && this.actionTime < SIT_RISE_START;
   }
@@ -210,6 +249,11 @@ export class Player implements IPlayer, FacingCapable {
     this.snapY = true;
     this.airborneValue = false;
     this.fallSpeed = 0;
+    this.tetherValue = null;
+    this.guide = null;
+    this.flung = 0;
+    this.climbTime = -1;
+    this.push.set(0, 0, 0);
     this.idleTime = 0;
     this.hasFaceTarget = false;
     this.endWalk();
@@ -388,7 +432,7 @@ export class Player implements IPlayer, FacingCapable {
     const stumble = this.stumbleEnvelope();
 
     // ------------------------------------------------------- wish direction
-    const canMove = this.controlEnabled && this.bodyAction === 'none';
+    const canMove = this.controlEnabled && this.bodyAction === 'none' && this.climbTime < 0;
     let wishX = 0;
     let wishZ = 0;
     let sprint = false;
@@ -422,6 +466,11 @@ export class Player implements IPlayer, FacingCapable {
         wishX = cosYaw * mx - sinYaw * my;
         wishZ = -sinYaw * mx - cosYaw * my;
         sprint = input.sprint;
+        if (this.guide) {
+          const m = Math.hypot(mx, my);
+          wishX = this.guide.x * m;
+          wishZ = this.guide.z * m;
+        }
       }
     }
 
@@ -459,7 +508,7 @@ export class Player implements IPlayer, FacingCapable {
       const delta = angleDelta(previousHeading, targetHeading);
       // slow right down to pivot on sharp reversals instead of sweeping a wide arc
       const alignment = smoothstep(-0.3, 0.7, Math.cos(delta));
-      const top = sprint || this.airborneValue ? PLAYER_SPEED.sprint : PLAYER_SPEED.walk;
+      const top = Math.max(sprint || this.airborneValue ? PLAYER_SPEED.sprint : PLAYER_SPEED.walk, this.flung);
       targetSpeed = top * wishLength * slopeFactor * lerp(0.25, 1, alignment) * (1 - 0.6 * stumble);
     } else if (this.bodyAction === 'inspect' || this.bodyAction === 'reach') {
       // turn to whatever is being touched
@@ -493,35 +542,47 @@ export class Player implements IPlayer, FacingCapable {
       this.moveSpeed = next < 0.01 && targetSpeed === 0 ? 0 : next;
     }
 
+    this.flung = this.airborneValue ? Math.max(0, this.flung - 1.1 * dt) : 0;
+
     // ------------------------------------------------------- integrate
     const prevX = position.x;
     const prevY = position.y;
     const prevZ = position.z;
     dirX = Math.sin(this.headingValue);
     dirZ = Math.cos(this.headingValue);
-    if (this.moveSpeed > 0) {
-      position.x += dirX * this.moveSpeed * dt;
-      position.z += dirZ * this.moveSpeed * dt;
+    const tether = this.tetherValue;
+    const climbing = this.climbTime >= 0;
+    const pushed = !tether && !climbing && this.push.lengthSq() > 1e-6;
+    if (climbing) this.advanceClimb(dt);
+    else if (tether) this.swing(tether, wishX, wishZ, dt);
+    else if (this.moveSpeed > 0 || pushed) {
+      position.x += (dirX * this.moveSpeed + this.push.x) * dt;
+      position.z += (dirZ * this.moveSpeed + this.push.z) * dt;
       if (bounds) {
         // never travel further out than the edge (but never yank a player who starts outside it)
         position.x = clamp(position.x, Math.min(bounds.minX, prevX), Math.max(bounds.maxX, prevX));
         position.z = clamp(position.z, Math.min(bounds.minZ, prevZ), Math.max(bounds.maxZ, prevZ));
       }
     }
-    if (this.bodyAction !== 'lying' && this.bodyAction !== 'wake') {
+    if (this.bodyAction !== 'lying' && this.bodyAction !== 'wake' && !climbing) {
       const y = position.y;
       ctx.collision.resolve(position, tuning.radius);
       position.y = y;
     }
 
-    if (this.ledges) this.blockLedges(prevX, prevZ, dirX, dirZ);
+    if (this.ledges && !climbing) {
+      if (pushed) this.blockLedges(prevX, prevZ, Math.sign(position.x - prevX), Math.sign(position.z - prevZ));
+      else this.blockLedges(prevX, prevZ, dirX, dirZ);
+    }
+    if (this.climb > 0 && !climbing && !tether) this.tryClimb(wishX, wishZ, wishLength, dt);
 
     const movedX = position.x - prevX;
     const movedZ = position.z - prevZ;
-    const distance = Math.hypot(movedX, movedZ);
+    // what his own legs covered: being shoved or carried is not walking
+    const distance = tether || climbing ? 0 : pushed ? Math.hypot(movedX - this.push.x * dt, movedZ - this.push.z * dt) : Math.hypot(movedX, movedZ);
     const actualSpeed = distance / dt;
     // pushed back by an obstacle: bleed the commanded speed so the legs do not run on the spot
-    if (actualSpeed < this.moveSpeed * 0.6) this.moveSpeed = damp(this.moveSpeed, actualSpeed, 10, dt);
+    if (!tether && !climbing && actualSpeed < this.moveSpeed * 0.6) this.moveSpeed = damp(this.moveSpeed, actualSpeed, 10, dt);
 
     const ground = terrain.heightAt(position.x, position.z);
     if (this.snapY) {
@@ -529,7 +590,9 @@ export class Player implements IPlayer, FacingCapable {
       this.snapY = false;
       this.velocity.set(0, 0, 0);
     } else {
-      if (this.ledges) this.fall(ground, dt);
+      if (tether || climbing) this.fallSpeed = 0;
+      else if (this.ledges) this.fall(ground, dt);
+      else if (this.carriage === 'slide') position.y = damp(position.y, ground, 45, dt);
       else position.y = damp(position.y, ground, tuning.groundFollow, dt);
       this.velocity.set(movedX / dt, (position.y - prevY) / dt, movedZ / dt);
     }
@@ -593,6 +656,8 @@ export class Player implements IPlayer, FacingCapable {
     P.shieldSide = this.shieldSide;
     P.action = this.bodyAction;
     P.actionTime = this.actionTime;
+    P.carriage = this.carriageNow();
+    P.climb = climbing ? clamp01(this.climbTime / this.climbSeconds) : 0;
     P.stumble = stumble;
     P.stumbleSide = this.stumbleSide;
     this.updateReach();
@@ -862,6 +927,90 @@ export class Player implements IPlayer, FacingCapable {
   }
 
   // ------------------------------------------------------------------ steps
+
+  private carriageNow(): Carriage {
+    if (this.climbTime >= 0) return 'climb';
+    if (this.tetherValue) return 'hang';
+    if (this.carriage !== 'none') return this.carriage;
+    if (!this.airborneValue) return 'none';
+    return this.fallSpeed > 13 ? 'fall' : 'glide';
+  }
+
+  /** A pendulum on a line that can go slack. Holding a direction pumps it: he pulls on the way there and rides the way back. */
+  private swing(line: { anchor: THREE.Vector3; length: number }, wishX: number, wishZ: number, dt: number): void {
+    const v = this.swingVelocity;
+    const p = this.position;
+    const arm = this.swingArm;
+    const pull = v.x * wishX + v.z * wishZ > -0.5 ? 8.5 : 1;
+    v.x += wishX * pull * dt;
+    v.z += wishZ * pull * dt;
+    if (wishX !== 0 || wishZ !== 0) {
+      // keep the swing on the line he is leaning along
+      const side = (v.x * wishZ - v.z * wishX) * Math.min(1, dt * 1.6);
+      v.x -= side * wishZ;
+      v.z += side * wishX;
+    }
+    v.y -= 17 * dt;
+    v.multiplyScalar(Math.exp(-0.16 * dt));
+    if (v.lengthSq() > 144) v.setLength(12);
+    p.addScaledVector(v, dt);
+    arm.subVectors(p, line.anchor);
+    const d = arm.length();
+    if (d > line.length) {
+      arm.multiplyScalar(1 / d);
+      // eased in, so a long grab reels him up to the line instead of snapping him to it
+      p.addScaledVector(arm, -(d - line.length) * Math.min(1, dt * 14));
+      const out = v.dot(arm);
+      if (out > 0) v.addScaledVector(arm, -out);
+    }
+  }
+
+  /** Walls he can get a hand on: walked into for a moment, or just missed from the air. */
+  private tryClimb(wishX: number, wishZ: number, wish: number, dt: number): void {
+    const p = this.position;
+    const terrain = this.ctx.terrain;
+    if (wish < 0.3 || this.carriage === 'shove' || this.bodyAction !== 'none' || (this.airborneValue && this.fallSpeed < -1)) {
+      this.climbPress = 0;
+      return;
+    }
+    const nx = wishX / Math.hypot(wishX, wishZ);
+    const nz = wishZ / Math.hypot(wishX, wishZ);
+    const x = p.x + nx * 0.85;
+    const z = p.z + nz * 0.85;
+    const top = terrain.heightAt(x, z);
+    const rise = top - p.y;
+    if (rise < 0.6 || rise > this.climb || this.ctx.collision.blocked(x, z, 0.25)) {
+      this.climbPress = 0;
+      return;
+    }
+    this.climbPress += dt;
+    if (this.climbPress < (this.airborneValue ? 0.02 : 0.16)) return;
+    this.climbPress = 0;
+    this.climbTime = 0;
+    this.climbSeconds = 0.55 + 0.32 * rise;
+    this.climbFrom.copy(p);
+    this.climbTo.set(x, top, z);
+    this.headingValue = headingFromXZ(nx, nz);
+    this.moveSpeed = 0;
+    this.airborneValue = false;
+    this.fallSpeed = 0;
+  }
+
+  private advanceClimb(dt: number): void {
+    this.climbTime += dt;
+    const t = clamp01(this.climbTime / this.climbSeconds);
+    const up = easeInOutCubic(clamp01(t / 0.74));
+    const over = smoothstep(0.5, 1, t);
+    this.position.set(
+      lerp(this.climbFrom.x, this.climbTo.x, over),
+      lerp(this.climbFrom.y, this.climbTo.y, up),
+      lerp(this.climbFrom.z, this.climbTo.z, over),
+    );
+    if (t >= 1) {
+      this.climbTime = -1;
+      this.onFootfall(0);
+    }
+  }
 
   /** A step up higher than a knee is a wall; slide along it. */
   private blockLedges(prevX: number, prevZ: number, dirX: number, dirZ: number): void {

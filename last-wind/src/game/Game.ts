@@ -21,11 +21,14 @@ import type {
 import { CHAPTERS, FIRST_CHAPTER, LAST_CHAPTER } from '../chapters';
 import { ROAD_AHEAD_CARD } from '../narrative/cards';
 import { InputManager } from './InputManager';
+import { PhotoMode } from './PhotoMode';
 import { SaveManager } from './SaveManager';
 import { WindSystem } from '../wind/WindSystem';
 import { ClothGuide } from '../wind/ClothGuide';
 import { WindParticles } from '../wind/WindParticles';
 import { CollisionSystem } from '../world/CollisionSystem';
+import { applyCapeHistory } from '../world/CapeHistory';
+import { preloadModels } from '../world/ModelLibrary';
 import { Atmosphere } from '../effects/Atmosphere';
 import { PostFX } from '../effects/PostFX';
 import { CameraRig } from '../camera/CameraRig';
@@ -36,7 +39,7 @@ import { StoryManager } from '../narrative/StoryManager';
 import { UIManager } from '../ui/UIManager';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-type Mode = 'boot' | 'menu' | 'playing' | 'paused' | 'transition';
+type Mode = 'boot' | 'menu' | 'playing' | 'paused' | 'photo' | 'transition';
 
 const MAX_DT = 0.05;
 
@@ -58,6 +61,7 @@ export class Game {
   private readonly particles: Updatable & Disposable;
   private readonly interaction: Updatable;
   private readonly postfx: IPostFX;
+  private readonly photo: PhotoMode;
 
   private mode: Mode = 'boot';
   private elapsed = 0;
@@ -115,9 +119,11 @@ export class Game {
       onResume: () => this.setPaused(false),
       onRestartChapter: () => void this.restartChapter(),
       onQuitToMenu: () => void this.quitToMenu(),
+      onPhoto: () => this.togglePhoto(),
       onSettingsChanged: (next) => this.applySettings(next, true),
     });
     this.postfx = new PostFX(ctx);
+    this.photo = new PhotoMode(ctx, container, () => this.togglePhoto());
 
     this.debug = new GameDebug(this);
 
@@ -195,6 +201,7 @@ export class Game {
     ctx.wind.clearZones();
     ctx.camera.clearInterests();
 
+    await preloadModels(id);
     const chapter = await factory(ctx);
     this.chapter = chapter;
     ctx.chapter = chapter;
@@ -437,6 +444,20 @@ export class Game {
     if (paused) this.saveProgress();
   }
 
+  /** The world stops, the sound goes on, the camera is the player's. */
+  private togglePhoto(): void {
+    if (this.mode === 'paused') this.setPaused(false);
+    if (this.mode === 'playing') {
+      this.mode = 'photo';
+      this.ctx.input.enabled = false;
+      this.photo.open();
+    } else if (this.mode === 'photo') {
+      this.mode = 'playing';
+      this.ctx.input.enabled = true;
+      this.photo.close();
+    }
+  }
+
   // ------------------------------------------------------------------ loop
 
   private frame = (now: number): void => {
@@ -447,6 +468,7 @@ export class Game {
       this.step(dt);
       this.renderer.info.reset();
       this.postfx.render(dt);
+      this.photo.afterRender();
     } catch (error) {
       if (!this.frameErrorLogged) {
         this.frameErrorLogged = true;
@@ -475,6 +497,7 @@ export class Game {
       ctx.cloth.update(dt, t);
       if (this.mode === 'playing') this.interaction.update(dt, t);
       this.chapter.update(dt, t);
+      applyCapeHistory(ctx);
       this.particles.update(dt, t);
       ctx.camera.update(dt, t);
       ctx.atmosphere.update(dt, t);
@@ -482,6 +505,7 @@ export class Game {
     } else {
       // Paused: keep the picture alive, freeze the world.
       ctx.camera.update(0, this.elapsed);
+      if (this.mode === 'photo') this.photo.update(dt);
       ctx.atmosphere.update(0, this.elapsed);
       ctx.audio.update(dt, this.elapsed);
     }
@@ -509,6 +533,7 @@ export class Game {
     this.disposeChapter();
     this.particles.dispose();
     this.postfx.dispose();
+    this.photo.dispose();
     (this.ctx.audio as unknown as Partial<Disposable>).dispose?.();
     this.ctx.ui.dispose();
     this.ctx.input.dispose();

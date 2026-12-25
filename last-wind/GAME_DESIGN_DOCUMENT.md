@@ -232,6 +232,8 @@ Authoritative spec: `TECHNICAL_ARCHITECTURE.md` §6. Summary only; nothing here 
 
 ## 10. Chapter 2 — The Red Canyons (`red-canyons`)
 
+> **As built (2026-12-25).** The organ door is a puzzle: the cliff plays four notes, and he plays the same four on five stone pipes. Loose sand slides carry him down, gusts have to be waited out at the gaps, and flat creatures made of wind circle overhead. One hidden strip of cloth.
+
 *Act I. Through the Gate the land falls away into red mesa country. The cloth crosses an open flat, enters a slot canyon and reaches a dead end choked with sand. The explorer turns an ancient vane; the canyon's own wind blasts the passage clear; beyond it a cliff turns out to be a wall of organ pipes.*
 
 Playable bounds: x ∈ [−130, 130], z ∈ [−470, 50]. Terrain ≥ 700 m; distant mesas and pillars outside the bounds. The start sits ≈ 14 m above the desert floor.
@@ -320,6 +322,8 @@ The camera sinks and pulls back until the whole cliff stands over a speck of an 
 
 ## 11. Chapter 3 — The Silent Architecture (`silent-architecture`)
 
+> **As built (2026-12-25).** Rebuilt around the cape (Decision 013). Added since: light through the windows shows which slabs hold, hooks to swing from over the drop, a road of banners that his gathered wind fills, and lost cloths that stir as he passes. One hidden strip of cloth.
+
 *Act II. Behind the cliff lies an immense roofless complex in dusk-violet stone. There is no wind here: the cloth lies on the steps like the rag it is. Draught by draught it crosses a forecourt and a hall of columns to a great stone screen it cannot pass. The explorer finds the wind-catch that once fed the building and opens it; the hall wakes — chimes, moving light — the screen swings open, and at the end of a dark nave one enormous doorway is blazing.*
 
 Playable bounds: x ∈ [−95, 95], z ∈ [−330, 40]. Outside the complex walls: violet haze, the back of the Organ Cliff to the south.
@@ -404,6 +408,8 @@ A near-level, dead-centre composition: black nave, one blazing portal, the hard 
 ---
 
 ## 12. Chapter 4 — The Forgotten City (`forgotten-city`)
+
+> **As built (2026-12-25).** Rebuilt around the fall (Decision 014). Added since: a longer fall with things to grab, people's shadows in lit windows, bridges that crumble, a wall to climb and a block to push. One hidden strip of cloth.
 
 *Act II. Beyond the bright door: fog, and a city going down into it terrace by terrace. Dark lamps wake one by one as the cloth brushes their hooks. A canal chasm bars the way until the explorer opens a wind-lock: stone slabs rise from the fog on their chains to make a bridge, and for a few seconds the updraught tears the fog off the whole city. In the narrow streets beyond, the cloth is swept into a tower and trapped behind a lattice. Then the lamps begin to light by themselves.*
 
@@ -496,6 +502,8 @@ As the slabs come up, fog density drops from 0.022 to 0.006 in three seconds. Th
 
 ## 13. Chapter 5 — The White Fields (`white-fields`)
 
+> **As built (2026-12-25).** `src/chapters/WhiteFields.ts`. He still wears the cape. Long glides from hill to hill on rising air; stones that start to sing as he comes near; seen from above, the field is a spiral. The cairn is where the fifth hidden strip hangs.
+
 *Act III. The fog lifts onto pale rolling hills of plume-grass under a warm sun and a broad, generous wind. Nothing is asked of the player for a long time. The cloth does not lead here; it walks alongside. In a shallow bowl ringed by five singing stones the explorer steps onto a dais and raises a hand — and the wind turns the whole field into a spiral around them, then mows a straight road north toward something enormous.*
 
 Playable bounds: x ∈ [−150, 150], z ∈ [−480, 40]. Hills roll to every horizon; distant pale mountains east and west.
@@ -582,6 +590,8 @@ Milestones: `ch5-arrived`, `ch5-first-hill`, `ch5-answered`, `ch5-structure-seen
 ---
 
 ## 14. Chapter 6 — The Great Structure (`great-structure`)
+
+> **As built (2026-12-25).** `src/chapters/GreatStructure.ts`. A climb inside the tower. Capstans are too heavy for one, so he spreads the cape and the wind takes the other end; he rides columns of air and a turning fan. Near the top the great intake tears the cape away. He climbs the last steps alone against the gusts, pulls the brake, the machine stops, and the cape falls back to him. The wind map on the floor shows the way he has come.
 
 *Act III. A causeway of dead vanes leads to a fluted throat of stone four hundred metres tall. The cloth slips through a door sixty metres high and the explorer follows into halls where the wind has heaped an age of leaves under empty hooks. Two great stops, hauled open, give the building two notes and enough breath to open its inner valve. In the chamber beyond, the cloth is dragged to the Great Hook — and for a few seconds the whole Loom wakes and shows what it is.*
 
@@ -681,6 +691,8 @@ Total loss of control ≈ 20 s. This is the one long held moment before the endi
 ---
 
 ## 15. Chapter 7 — The Way Out (`final-escape`)
+
+> **As built (2026-12-25).** `src/chapters/FinalEscape.ts`, `src/world/WorldBelow.ts`, `src/world/props/HarbourProps.ts`. The wind is gone. The ship is a tall seed with bare petals. He gives it the cape: not enough for one alone. Then the lost cloths of every chapter fly in and become its petals. He steers it back over all five places, and at each one some of the cloths go home and the place wakes. In space there is no air for the cape to fly on, so he lets it go. The planet from outside, the closing line, a house with the light on. With all six hidden strips a piece of red hangs by the door.
 
 *Act III. The Harbour: a round basin open to a gold evening sky at the heart of the Great Structure. Six empty berths ring it. On the launch cradle at the centre stands the last ship. The cloth walks the explorer to it — and then the wind stops.*
 

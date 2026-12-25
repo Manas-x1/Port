@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.log
 *.tsbuildinfo
+graphify-out/
+__pycache__/

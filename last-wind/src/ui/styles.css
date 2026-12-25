@@ -70,6 +70,17 @@
   opacity: 0;
   will-change: opacity;
 }
+/* A picture is of the world, not of the words over it. */
+.is-photo .lw-card,
+.is-photo .lw-hints {
+  visibility: hidden;
+}
+.lw-photo-hint {
+  font: 400 0.8rem/1.6 'Avenir Next', 'Segoe UI Variable Display', 'Segoe UI', 'Helvetica Neue', Helvetica, 'Inter',
+    system-ui, sans-serif;
+  letter-spacing: 0.05em;
+}
+
 /* Walking through the light in the gate. */
 .lw-fade--light {
   background: radial-gradient(circle at 50% 46%, #fffaf0 0%, #ffeccb 55%, #f6d6a6 100%);

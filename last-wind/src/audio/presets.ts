@@ -388,3 +388,56 @@ export const MUSIC: Record<ChapterId, MusicPreset> = {
     pluckLevel: 1,
   },
 };
+
+// ------------------------------------------------------------------ the score
+
+/**
+ * The full score: one more instrument per chapter, and any music at all in chapters 5 to 7.
+ * OFF until the previews have been heard and approved. With it off, chapters 1 to 4 sound exactly as they did.
+ */
+export const FULL_SCORE = false;
+/** Chapters whose pads and bells are approved. */
+export const HEARD: readonly ChapterId[] = ['crash-site', 'red-canyons', 'silent-architecture', 'forgotten-city'];
+
+export type Player = 'flute' | 'cello' | 'piano' | 'voices' | 'drum' | 'violins';
+
+export interface ScorePart {
+  /** Everyone who plays here; the last one is new. */
+  players: readonly Player[];
+  /** Who is loudest, besides the newcomer. */
+  lead: Player | 'bell';
+  /** Who has the theme, and at which octave. */
+  carry: readonly (readonly [Player | 'bell', number])[];
+  /** The seven notes the theme is made of, in semitones above the root. */
+  mode: readonly number[];
+  /** Seconds. */
+  beat: number;
+  /** Does the theme get to finish? */
+  whole: boolean;
+}
+
+const DORIAN = [0, 2, 3, 5, 7, 9, 10];
+const AEOLIAN = [0, 2, 3, 5, 7, 8, 10];
+
+export const SCORE: Record<ChapterId, ScorePart> = {
+  'crash-site': { players: [], lead: 'bell', carry: [['bell', 2]], mode: DORIAN, beat: 1.05, whole: false },
+  // breath in the stone pipes
+  'red-canyons': { players: ['flute'], lead: 'flute', carry: [['flute', 2]], mode: [0, 2, 4, 5, 7, 9, 10], beat: 0.92, whole: false },
+  // something low that has been in the halls all along
+  'silent-architecture': { players: ['flute', 'cello'], lead: 'cello', carry: [['cello', 1]], mode: AEOLIAN, beat: 1.08, whole: false },
+  // somebody's piano, in somebody's house
+  'forgotten-city': { players: ['flute', 'cello', 'piano'], lead: 'piano', carry: [['piano', 2]], mode: AEOLIAN, beat: 0.96, whole: false },
+  // the stones sing
+  'white-fields': { players: ['flute', 'cello', 'piano', 'voices'], lead: 'voices', carry: [['voices', 2]], mode: [0, 2, 4, 6, 7, 9, 11], beat: 0.94, whole: false },
+  // the machine has a heartbeat
+  'great-structure': { players: ['flute', 'cello', 'piano', 'voices', 'drum'], lead: 'cello', carry: [['cello', 1], ['voices', 2]], mode: AEOLIAN, beat: 0.9, whole: false },
+  // everyone, and the theme comes home
+  'final-escape': {
+    players: ['flute', 'cello', 'piano', 'voices', 'drum', 'violins'],
+    lead: 'violins',
+    carry: [['violins', 4], ['voices', 2], ['cello', 1]],
+    mode: [0, 2, 4, 5, 7, 9, 11],
+    beat: 0.84,
+    whole: true,
+  },
+};

@@ -180,6 +180,9 @@ export function playOneShot(g: AudioGraph, id: SoundId, options: ShotOptions): v
     case 'launch':
       launch(g, t, o);
       break;
+    case 'thunder':
+      thunder(g, t, o);
+      break;
     default: {
       // Compile-time proof that every SoundId has a voice.
       const unhandled: never = id;
@@ -297,6 +300,25 @@ function gust(g: AudioGraph, t: number, o: Tuned): void {
 
   const hiss = noise(shot, 'white', t + 0.3, t + 2.4, [filter(g, 'highpass', 3200, 0.7)]);
   swellEnv(hiss.gain, t + 0.3, 0.05, 0.6, 0.1, 1.2);
+  close(shot);
+}
+
+/** Thunder a long way off, heard through blowing sand: no crack, only the roll, coming in three waves. */
+function thunder(g: AudioGraph, t: number, o: Tuned): void {
+  const shot = open(g, g.sfx, o.volume, o.pan, 0.4);
+  const waves: readonly (readonly [number, number, number])[] = [[0, 1, 1.7], [rand(0.7, 1.1), 0.7, 2.1], [rand(1.9, 2.5), 0.42, 2.6]];
+  for (const [at, peak, fall] of waves) {
+    const from = t + at;
+    const lid = filter(g, 'lowpass', 190, 0.6);
+    lid.frequency.setValueAtTime(190, from);
+    lid.frequency.exponentialRampToValueAtTime(62, from + fall);
+    const roll = noise(shot, 'brown', from, from + fall + 0.4, [lid]);
+    swellEnv(roll.gain, from, 1.25 * peak, 0.09, 0.1, fall);
+  }
+  const deep = tone(shot, 'sine', 47, t, t + 2.6);
+  deep.osc.frequency.setValueAtTime(47, t);
+  deep.osc.frequency.exponentialRampToValueAtTime(31, t + 2.4);
+  swellEnv(deep.amp.gain, t, 0.35, 0.12, 0.2, 2);
   close(shot);
 }
 

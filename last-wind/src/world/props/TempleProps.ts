@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE } from '../../core/palette';
 import { createRng } from '../../core/math';
+import { applyModel } from '../ModelLibrary';
 
 const P = PALETTE.silentArchitecture;
 
@@ -222,6 +223,7 @@ export function createWindFountain(time: { value: number }): WindFountain {
     glow.color.copy(color).multiplyScalar(0.75 + 0.6 * amount);
   };
   setFlow(0);
+  applyModel({ object }, 'shared/fountain');
   return {
     object,
     setFlow,

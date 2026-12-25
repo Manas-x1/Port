@@ -32,9 +32,14 @@ import { DEFAULT_FRAMING, QUALITY } from '../core/defaults';
 import { TAU, clamp, clamp01, dampAngle, createNoise2D, createRng, easeOutCubic, fbm, randRange, smoothstep } from '../core/math';
 import { PALETTE } from '../core/palette';
 import { chapterCard } from '../narrative/cards';
+import { applyModel } from '../world/ModelLibrary';
 import { applySandVeil } from '../world/SandVeil';
 import { createPebblePath } from '../world/PebblePath';
 import { StormRing } from '../world/StormRing';
+import { createScrap } from '../world/CapeHistory';
+import { createOldFootprints } from '../world/OldFootprints';
+import { StormLightning } from '../world/StormLightning';
+import { CockpitSet } from '../world/props/CockpitSet';
 import { createLightWall } from '../world/props/LightWall';
 import { createCrashAltar } from '../world/props/CrashAltar';
 import { createSupplyCrate, createTetherSpar, createTornFabric } from '../world/CrashSiteDressing';
@@ -126,15 +131,21 @@ const SAY = {
   strut: 'Landing strut. Snapped at the joint.',
   vent: 'This came off the cabin wall.',
   shard: 'Wreckage, all the way back.',
+  giants: 'There was something standing in the storm.',
+  prints: 'Footprints. Not mine. And not new.',
+  printsAgain: 'Those footprints again. Someone left the path here.',
+  buried: ['The sand is higher than it was.', 'It is taking the ship.', 'Soon there will be nothing here to come back to.'],
+  home: 'They are still waiting.',
 } as const;
 
-/** The ship's last recorded message, played when the explorer touches the wreck. */
-const SHIP_LOG = [
-  'Warning. Unknown field around the planet.',
-  'Approach not possible. Turn back.',
-  'Field source is on the surface. It is not natural.',
-] as const;
-const shipLog = (text: string, duration = 4): StoryAction => ({ type: 'card', title: 'Ship log', subtitle: text, style: 'line', duration });
+/** What the dying screen in the cockpit shows: the log, then the last thing anyone sent him. */
+const SCREEN_LOG = ['WARNING.', 'UNKNOWN FIELD AROUND PLANET.', 'APPROACH NOT POSSIBLE.', 'FIELD SOURCE: ON THE SURFACE.', 'IT IS NOT NATURAL.'] as const;
+const SCREEN_HOME = ['WHATEVER YOU FIND DOWN THERE,', 'COME HOME AFTER.', 'WE WILL LEAVE THE LIGHT ON.'] as const;
+/** Someone else's trail: up to where he lay and past him, then, far along, off to the leaning pillars. */
+const PRINTS_WRECK: readonly (readonly [number, number])[] = [[-9.4, 11.6], [-6.8, 7.8], [-5.1, 4.6], [-5.4, 2.7], [-6.6, 2.1]];
+const PRINTS_PILLARS: readonly (readonly [number, number])[] = [[1.5, -46], [12, -45], [24, -40.5], [36, -36], [47, -30.5], [54.4, -23.4]];
+/** Each time the storm brings him back the wreck stands this much lower (metres). */
+const BURY = { step: 0.34, most: 4 } as const;
 
 const line = (text: string, duration = 4.5): StoryAction => ({ type: 'card', subtitle: text, style: 'line', duration });
 
@@ -218,6 +229,15 @@ const ATMOSPHERE: AtmosphereProfile = {
   bloom: 0.26,
   dustColor: 0xeacdac,
   dustAmount: 0.28,
+};
+
+/** The first lightning: the air so full of sand that there is no sky, until the flash. */
+const STORM_SKY: Partial<AtmosphereProfile> = {
+  skyTop: 0x6b5344, skyHorizon: 0xa9835f, skyBottom: 0xa07b5a, fogColor: 0xa07b5a, sunIntensity: 0.9, hemiIntensity: 0.95, sunDisc: 0, exposure: 0.86, vignette: 0.42,
+};
+const CLEAR_SKY: Partial<AtmosphereProfile> = {
+  skyTop: ATMOSPHERE.skyTop, skyHorizon: ATMOSPHERE.skyHorizon, skyBottom: ATMOSPHERE.skyBottom, fogColor: ATMOSPHERE.fogColor,
+  sunIntensity: ATMOSPHERE.sunIntensity, hemiIntensity: ATMOSPHERE.hemiIntensity, sunDisc: ATMOSPHERE.sunDisc, exposure: ATMOSPHERE.exposure, vignette: ATMOSPHERE.vignette,
 };
 
 /** After the stones wake: a touch more gold, a touch more glow. */
@@ -579,6 +599,7 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
     rotation = 0,
     options: { footprint?: number; yOffset?: number; collide?: boolean } = {},
   ): PlacedProp<T> => {
+    applyModel(prop, `ch1/${id}`);
     const placed = placeProp(prop, terrain, { id: `ch1:${id}`, x, z, rotation, footprint: options.footprint, yOffset: options.yOffset });
     group.add(prop.object);
     if (options.collide !== false) addColliders(placed.colliders);
@@ -846,6 +867,8 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
     { id: 'altar-ground', center: groundAt(ALTAR.x, ALTAR.z), radius: 6.5 },
     { id: 'rock-field', center: groundAt(-12.4, -2), radius: 4.2 },
     { id: 'near-mast', center: groundAt(MAST.x, MAST.z), radius: 6 },
+    { id: 'old-prints', center: groundAt(-7.6, 9), radius: 2.6 },
+    { id: 'old-prints-east', center: groundAt(8, -45.6), radius: 6 },
   ];
 
   const windZones: WindZone[] = [
@@ -950,6 +973,23 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
   group.add(path.mesh);
   disposables.push(path);
 
+  // Someone else's footprints: past the place where he lay, and later off the route to the pillars, where they stop.
+  const printsWreck = createOldFootprints(PRINTS_WRECK, terrain, SEED + 330, (t) => 0.15 + 0.5 * Math.abs(t - 0.6));
+  const printsPillars = createOldFootprints(PRINTS_PILLARS, terrain, SEED + 331, (t) => 0.3 + 0.45 * Math.sin(t * 11) ** 2);
+  const scrapSpot = freeSpot(55.6, -22.6, 0.5);
+  const scrap = createScrap(ctx, 1, groundAt(scrapSpot.x, scrapSpot.z, 1.55));
+  group.add(printsWreck, printsPillars, scrap.object);
+  disposables.push(printsWreck, printsPillars, scrap);
+
+  // Lightning, and the inside of the cockpit (a set hung far above the desert).
+  const lightning = new StormLightning(ctx, terrain);
+  const cockpit = new CockpitSet(new THREE.Vector3(WRECK.x, terrain.heightAt(WRECK.x, WRECK.z) + 240, WRECK.z), C.sand);
+  group.add(lightning.group, cockpit.group);
+  disposables.push(lightning, cockpit);
+  const wreckHeight = wreck.prop.object.position.y;
+  const bury = { count: 0, said: 0, eyeClock: 0 };
+  const horizon = new THREE.Vector3();
+
   // The barrier of rock.
   BARRIER.forEach(([x, z, radius, height], i) => {
     place(
@@ -1007,6 +1047,11 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
     ctx.camera.shift(loopDelta);
     const shift = ctx.wind.uniforms.uWorldShift.value;
     shift.set(shift.x + loopDelta.x, shift.y + loopDelta.z);
+  };
+
+  /** The storm has brought him back: while he was out in it, the sand went on with its work. */
+  const buryShip = (): void => {
+    if (bury.count < BURY.most) ctx.story.setFlag(`ch1-buried-${bury.count + 1}`);
   };
 
   // The altar: one touch turns its vane toward the mast and frees the cloth.
@@ -1226,20 +1271,72 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
       ],
     },
     {
-      // A little of the world: the ship met a field it could not cross.
+      // He climbs back in. The screen has a little life left: what the ship met, and one message from home.
       id: 'ch1-ship-log',
       when: { type: 'interact', id: 'hull-hatch' },
       do: [
+        { type: 'player-control', enabled: false },
+        { type: 'sound', id: 'metal-creak' },
+        { type: 'fade', opacity: 1, seconds: 0.7 },
+        { type: 'wait', seconds: 0.9 },
+        { type: 'call', fn: () => void (cockpit.group.visible = true) },
+        {
+          type: 'shot',
+          wait: false,
+          shot: { target: cockpit.focus, close: true, framing: { distance: 4.5, pitch: 0.13, yaw: -0.2, fov: 40 }, blendIn: 0, hold: 90, blendOut: 0 },
+        },
+        { type: 'wait', seconds: 0.3 },
+        { type: 'fade', opacity: 0, seconds: 1 },
+        { type: 'wait', seconds: 1.4 },
         { type: 'sound', id: 'chime' },
-        shipLog(SHIP_LOG[0]),
+        { type: 'call', fn: () => cockpit.show('FLIGHT LOG', SCREEN_LOG) },
+        { type: 'wait', seconds: 7.6 },
+        { type: 'sound', id: 'chime' },
+        { type: 'call', fn: () => cockpit.show('1 MESSAGE FROM HOME', SCREEN_HOME) },
+        // leaning in to read it
+        { type: 'shot', wait: false, shot: { target: cockpit.focus, close: true, framing: { distance: 3.3, pitch: 0.07, yaw: -0.05, fov: 38 }, blendIn: 5, hold: 90, blendOut: 0 } },
+        { type: 'wait', seconds: 7.4 },
+        { type: 'sound', id: 'metal-creak' },
+        { type: 'call', fn: () => cockpit.off() },
+        { type: 'wait', seconds: 1.5 },
+        { type: 'fade', opacity: 1, seconds: 0.8 },
+        { type: 'wait', seconds: 1 },
+        { type: 'call', fn: (c) => ((cockpit.group.visible = false), c.camera.snap()) },
+        { type: 'fade', opacity: 0, seconds: 1.2 },
+        { type: 'player-control', enabled: true },
+        line(SAY.home, 3.6),
         { type: 'wait', seconds: 4.4 },
-        shipLog(SHIP_LOG[1]),
-        { type: 'wait', seconds: 4.4 },
-        shipLog(SHIP_LOG[2], 4.5),
-        { type: 'wait', seconds: 5.2 },
         line(SAY.hull),
       ],
     },
+    {
+      // The first flash he sees out over the storm, and what stands in it.
+      id: 'ch1-giants',
+      when: { type: 'flag', flag: 'ch1-giants' },
+      do: [
+        {
+          type: 'shot',
+          wait: false,
+          shot: {
+            target: () => horizon.copy(ctx.player.position).setY(ctx.player.position.y + 5.6),
+            framing: { distance: 21, pitch: THREE.MathUtils.degToRad(3), fov: 46 },
+            blendIn: 1.9,
+            hold: 2.9,
+            blendOut: 2.2,
+          },
+        },
+        // the storm closes right in: brown air, no sun, and then the flash
+        { type: 'atmosphere', partial: STORM_SKY, blend: 1.5 },
+        { type: 'wait', seconds: 2.1 },
+        { type: 'call', fn: () => lightning.strike(true) },
+        { type: 'wait', seconds: 2.4 },
+        { type: 'atmosphere', partial: CLEAR_SKY, blend: 2.4 },
+        { type: 'wait', seconds: 1 },
+        line(SAY.giants),
+      ],
+    },
+    { id: 'ch1-prints', when: { type: 'zone', id: 'old-prints' }, requiresFlag: 'awake', do: [line(SAY.prints)] },
+    { id: 'ch1-prints-again', when: { type: 'zone', id: 'old-prints-east' }, requiresFlag: 'awake', do: [line(SAY.printsAgain, 5)] },
     {
       id: 'ch1-recorder',
       when: { type: 'interact', id: 'flight-recorder' },
@@ -1372,7 +1469,10 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
             isBare(player.x, player.z) &&
             isBare(EYE.x - rx, EYE.z - rz) &&
             isAlike(player.x, player.z, EYE.x - rx, EYE.z - rz, 0.9);
-          if (ready || r > LOOP.ring.force) loopTo(EYE.x - rx, EYE.z - rz);
+          if (ready || r > LOOP.ring.force) {
+            loopTo(EYE.x - rx, EYE.z - rz);
+            buryShip();
+          }
         }
       }
     }
@@ -1425,6 +1525,24 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
     } else if (storm < 0.2) {
       stormState.gusted = false;
     }
+    // ---- lightning, and the ship going under
+    scrap.update(dt, elapsed);
+    cockpit.update(dt, elapsed);
+    const thick = Math.max(ringAmount, travel * open * (1 - cleared));
+    lightning.update(dt, story.getFlag('ch1-giants') ? thick : 0);
+    if (!altarSolved && ctx.player.controlEnabled && !ctx.camera.inShot && story.getFlag('awake') && !story.getFlag('ch1-giants')) {
+      bury.eyeClock += dt;
+      if (bury.eyeClock > 9 && (eyeDistance > EYE.radius - 3 || bury.eyeClock > 55)) story.setFlag('ch1-giants');
+    }
+    while (bury.count < BURY.most && story.getFlag(`ch1-buried-${bury.count + 1}`)) {
+      bury.count++;
+      wreck.prop.object.position.y = wreckHeight - BURY.step * bury.count;
+    }
+    if (bury.said < bury.count && eyeDistance < EYE.radius - 1) {
+      if (ctx.player.controlEnabled && bury.eyeClock > 0) say(SAY.buried[Math.min(bury.count, SAY.buried.length) - 1]);
+      bury.said = bury.count;
+    }
+
     // ---- the light in the gate
     if (stonesAwake && ring.prop.awake > 0.6) lightAmount = Math.min(1, lightAmount + dt / 3.5);
     lightWall.setAmount(lightAmount);
@@ -1495,7 +1613,7 @@ export const createCrashSite: ChapterFactory = (ctx: GameContext): ChapterInstan
     windProfile: WIND_STILL,
     windZones,
     atmosphere: ATMOSPHERE,
-    interactables: [heartStone, recorderInteract, markInteract, crateInteract, hullInteract, altarInteract, ...partInteracts],
+    interactables: [heartStone, recorderInteract, markInteract, crateInteract, hullInteract, altarInteract, scrap.interactable, ...partInteracts],
     zones,
     storyBeats,
     cameraInterests,

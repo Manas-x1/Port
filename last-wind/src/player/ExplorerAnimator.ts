@@ -14,7 +14,7 @@
  * No allocations per frame.
  */
 import * as THREE from 'three';
-import type { ITerrain } from '../core/types';
+import type { Carriage, ITerrain } from '../core/types';
 import { TAU, clamp, clamp01, damp, easeInOutCubic, lerp, smoothstep } from '../core/math';
 import { ExplorerRig, RIG, SIDE_SIGN } from './ExplorerRig';
 import { ARM, ARM_STRIDE, CH, FOOT, FOOT_STRIDE, POSE_KNEEL, POSE_KNEEL_DOWN, POSE_LYING, POSE_PUSH, POSE_REACH, POSE_SIT, REST_HAND, createPose, lerpPose } from './Pose';
@@ -135,6 +135,9 @@ export interface AnimatorParams {
   lookSpeed: number;
   action: BodyAction;
   actionTime: number;
+  /** Moved by something other than his legs, and 0..1 through a climb. */
+  carriage: Carriage;
+  climb: number;
   /** 0..1 stumble envelope and its sideways bias (−1 / +1). */
   stumble: number;
   stumbleSide: number;
@@ -162,6 +165,8 @@ export class ExplorerAnimator {
     lookSpeed: 5,
     action: 'none',
     actionTime: 0,
+    carriage: 'none',
+    climb: 0,
     stumble: 0,
     stumbleSide: 1,
     reachX: POSE_REACH[CH.ARM + ARM_STRIDE + ARM.HX],
@@ -187,6 +192,9 @@ export class ExplorerAnimator {
   private readonly loco: Pose = createPose();
   private readonly final: Pose = createPose();
   private readonly reach: Pose = createPose();
+  private readonly carried: Pose = createPose();
+  private carriedBy: Carriage = 'none';
+  private carriedAmount = 0;
 
   private speedSm = 0;
   private leanSm = 0;
@@ -295,6 +303,14 @@ export class ExplorerAnimator {
     const F = this.final;
     this.writeAction(F, P.action, P.actionTime);
     const upright = 1 - clamp01(F[CH.TILT]);
+
+    // ------------------------------------------------ carried by something else
+    if (P.carriage !== 'none') this.carriedBy = P.carriage;
+    this.carriedAmount = snap ? 0 : damp(this.carriedAmount, P.carriage !== 'none' && P.action === 'none' ? 1 : 0, P.carriage === 'climb' ? 16 : 8, dt);
+    if (this.carriedAmount > 0.002) {
+      this.writeCarried(this.carried, F, this.carriedBy);
+      lerpPose(F, F, this.carried, this.carriedAmount);
+    }
 
     // ------------------------------------------------ overlays
     if (P.stumble > 0.001) {
@@ -704,6 +720,94 @@ export class ExplorerAnimator {
 
       default:
         F.set(loco);
+    }
+  }
+
+  /** Whole-body carriages. `F` is what the legs were doing: anything a carriage leaves alone comes from there. */
+  private writeCarried(C: Pose, F: Pose, kind: Carriage): void {
+    const P = this.params;
+    const t = P.time;
+    const L = CH.ARM;
+    const R = CH.ARM + ARM_STRIDE;
+    const fl = CH.FOOT;
+    const fr = CH.FOOT + FOOT_STRIDE;
+    const arms = (pitch: number, out: number, elbow: number, skew = 0): void => {
+      for (const [a, s] of [[L, 1], [R, -1]] as const) {
+        C[a + ARM.PITCH] = pitch + skew * s;
+        C[a + ARM.ABDUCT] = out;
+        C[a + ARM.TWIST] = 0;
+        C[a + ARM.ELBOW] = elbow + skew * s * 0.5;
+        C[a + ARM.IK] = 0;
+      }
+    };
+    const feet = (lz: number, ly: number, rz: number, ry: number, pitch: number): void => {
+      C[fl + FOOT.X] = 0.11;
+      C[fl + FOOT.Z] = lz;
+      C[fl + FOOT.Y] = ly;
+      C[fl + FOOT.PITCH] = pitch;
+      C[fr + FOOT.X] = -0.11;
+      C[fr + FOOT.Z] = rz;
+      C[fr + FOOT.Y] = ry;
+      C[fr + FOOT.PITCH] = pitch;
+    };
+    C.set(F);
+    if (kind === 'shove') {
+      // both palms on the stone, legs still walking
+      C[CH.HIP_Y] = F[CH.HIP_Y] - 0.12;
+      C[CH.HIP_PITCH] = 0.46;
+      C[CH.HIP_Z] = -0.12;
+      C[CH.SPINE_PITCH] = 0.2;
+      C[CH.HEAD_PITCH] = -0.18;
+      arms(-1.62, 0.12, 0.42);
+      return;
+    }
+    C[CH.HIP_YAW] = C[CH.HIP_ROLL] = C[CH.SPINE_YAW] = C[CH.SPINE_ROLL] = C[CH.CHEST_YAW] = C[CH.CHEST_ROLL] = 0;
+    C[CH.HIP_X] = C[CH.HIP_Z] = 0;
+    C[CH.HIP_Y] = RIG.standHip - 0.03;
+    if (kind === 'glide') {
+      C[CH.HIP_PITCH] = 0.34 + 0.04 * Math.sin(t * 1.6);
+      C[CH.SPINE_PITCH] = 0.1;
+      C[CH.CHEST_PITCH] = -0.12;
+      C[CH.HEAD_PITCH] = -0.3;
+      C[CH.HIP_ROLL] = 0.05 * Math.sin(t * 1.1);
+      arms(0.34, 1.12 + 0.08 * Math.sin(t * 2.3), 0.28, 0.05 * Math.sin(t * 1.9));
+      feet(-0.46, 0.2 + 0.04 * Math.sin(t * 2.1), -0.3, 0.34 + 0.04 * Math.sin(t * 2.1 + 1.5), 0.95);
+    } else if (kind === 'hang') {
+      C[CH.HIP_PITCH] = 0.16;
+      C[CH.SPINE_PITCH] = -0.1;
+      C[CH.CHEST_PITCH] = -0.12;
+      C[CH.HEAD_PITCH] = -0.32;
+      arms(-2.78, 0.16, 0.36, 0.12);
+      feet(-0.34, 0.16, -0.16, 0.3 + 0.05 * Math.sin(t * 3), 0.9);
+    } else if (kind === 'slide') {
+      // sitting back into it, one hand trailing in the sand
+      C[CH.HIP_Y] = 0.4;
+      C[CH.HIP_Z] = -0.22;
+      C[CH.HIP_PITCH] = -0.42 + 0.03 * Math.sin(t * 9);
+      C[CH.SPINE_PITCH] = 0.3;
+      C[CH.CHEST_PITCH] = 0.16;
+      C[CH.HEAD_PITCH] = 0.02;
+      arms(-0.35, 0.95 + 0.06 * Math.sin(t * 7), 0.5);
+      C[R + ARM.PITCH] = 0.72;
+      C[R + ARM.ABDUCT] = 0.5;
+      C[R + ARM.ELBOW] = 0.18;
+      feet(0.52, 0.02, 0.3, 0.02, -0.18);
+    } else if (kind === 'fall') {
+      C[CH.HIP_PITCH] = -0.5 + 0.12 * Math.sin(t * 3.1);
+      C[CH.HIP_ROLL] = 0.3 * Math.sin(t * 2.3);
+      C[CH.SPINE_PITCH] = 0.3;
+      C[CH.HEAD_PITCH] = 0.25;
+      arms(-1.5 + 0.9 * Math.sin(t * 8.5), 1 + 0.4 * Math.sin(t * 6.1), 0.55, 0.9 * Math.cos(t * 7.3));
+      feet(0.34 * Math.sin(t * 7.2), 0.26, -0.34 * Math.sin(t * 7.2 + 0.7), 0.36, 0.5);
+    } else if (kind === 'climb') {
+      const k = P.climb;
+      const over = smoothstep(0.45, 0.95, k);
+      C[CH.HIP_PITCH] = lerp(0.06, 0.75, Math.sin(Math.PI * over));
+      C[CH.HIP_Y] = lerp(RIG.standHip, 0.62, Math.sin(Math.PI * clamp01(k * 1.1)));
+      C[CH.SPINE_PITCH] = 0.18 * Math.sin(Math.PI * k);
+      C[CH.HEAD_PITCH] = lerp(-0.5, 0, over);
+      arms(lerp(-2.7, 0.1, over), 0.18, lerp(0.3, 0.9, Math.sin(Math.PI * over)));
+      feet(0.14, lerp(0.05, 0.36, Math.sin(Math.PI * clamp01(k * 1.35))), -0.06, 0.12 * Math.sin(Math.PI * k), 0.4 * (1 - over));
     }
   }
 

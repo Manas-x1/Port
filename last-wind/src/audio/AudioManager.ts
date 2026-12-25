@@ -30,7 +30,7 @@ import { ClothVoice, type ClothListenerState } from './ClothVoice';
 import { type AudioGraph, approach, buildGraph } from './graph';
 import { MusicEngine } from './MusicEngine';
 import { playFootstep, playOneShot } from './oneShots';
-import { AMBIENCE, MUSIC } from './presets';
+import { AMBIENCE, FULL_SCORE, HEARD, MUSIC, SCORE } from './presets';
 import { WindBed } from './WindBed';
 
 /** Minimum seconds between internal ticks (AudioParam automation does the smoothing in between). */
@@ -153,14 +153,20 @@ export class AudioManager implements IAudio, Disposable {
     this.ambience.tickRoot = mode.root;
     this.wind.setVoicing(preset.wind, blendSeconds);
     this.wind.setSend(preset.verbSend * 0.7, now, blendSeconds);
-    this.music.setPreset(mode);
+    this.music.setPreset(mode, FULL_SCORE ? SCORE[chapter] : null);
+    this.music.setIntensity(this.musicWanted, this.musicBlend);
     this.cloth.setRoot(mode.root, now, blendSeconds);
+  }
+
+  /** Chapters whose music has not been approved yet stay silent. */
+  private get musicWanted(): number {
+    return FULL_SCORE || HEARD.includes(this.chapter) ? this.musicIntensity : 0;
   }
 
   setMusicIntensity(intensity: number, blendSeconds = 4): void {
     this.musicIntensity = Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 0;
     this.musicBlend = blendSeconds;
-    this.music?.setIntensity(this.musicIntensity, blendSeconds);
+    this.music?.setIntensity(this.musicWanted, blendSeconds);
   }
 
   play(id: SoundId, options?: { position?: THREE.Vector3; volume?: number; pitch?: number }): void {
@@ -283,7 +289,7 @@ export class AudioManager implements IAudio, Disposable {
     approach(g.master.gain, this.muted ? 0 : volumeCurve(this.settings.masterVolume), ac.currentTime, 0.4);
 
     this.setAmbience(this.chapter, 5);
-    this.music.setIntensity(this.musicIntensity, this.musicBlend);
+    this.music.setIntensity(this.musicWanted, this.musicBlend);
     if (this.paused) this.setPaused(true);
 
     this.watchdog = setInterval(this.onWatchdog, 120);

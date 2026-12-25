@@ -405,6 +405,7 @@ export class UIManager implements IUI {
         this.closeAll();
         this.defer(() => this.callbacks.onRestartChapter());
       }),
+      this.textItem(screen, 'Photo Mode', () => this.callbacks.onPhoto()),
       this.textItem(screen, 'Settings', () => this.open('settings')),
       this.textItem(screen, 'Quit to Menu', () => {
         this.closeAll();
@@ -481,7 +482,7 @@ export class UIManager implements IUI {
       el('div', { class: 'lw-credits' }, [
         el('p', { text: 'A journey in seven chapters' }),
         el('p', { text: 'Built with Three.js' }),
-        el('p', { text: 'Design, code, art and music generated procedurally' }),
+        el('p', { text: 'Design, code, models and music made for this game' }),
         el('p', { class: 'lw-credits__line', text: TAGLINE }),
       ]),
       list,

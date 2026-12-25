@@ -147,6 +147,8 @@ It is a map all along. The player has been walking the tail.
 
 ### 3.5 The final meaningful interaction
 
+> **As built (2026-12-25).** He has worn the cape since Chapter 3, so the gift is made twice: he ties it to the ship because the ship needs it, and at the edge of space he lets it go because it needs air. The explorer now speaks in short lines throughout (owner's direction), which replaces rule 6 in §10 and "No other text" in §9; other travellers' skeletons (Ch 3 and 4) replace rule 4.
+
 At the vessel, for the first time since the Silent Architecture, **the wind stops**. The cloth, mid-circle, runs out of air, sinks, and settles on the ground at the foot of the mooring spire. The hook above it glows faintly.
 
 The player walks over and presses the interact key. The explorer kneels and **lifts the cloth** — the first time in the game the two touch. The camera comes close. In the explorer's hands it is a limp strip of chute fabric and nothing else. A long still beat.
