@@ -1,9 +1,12 @@
 /** Chapter registry. OWNER: Director. */
 import type { ChapterFactory, ChapterId } from '../core/types';
 import { createCrashSite } from './CrashSite';
+import { createFinalEscape } from './FinalEscape';
 import { createForgottenCity } from './ForgottenCity';
+import { createGreatStructure } from './GreatStructure';
 import { createRedCanyons } from './RedCanyons';
 import { createSilentArchitecture } from './SilentArchitecture';
+import { createWhiteFields } from './WhiteFields';
 
 export const CHAPTER_ORDER: ChapterId[] = [
   'crash-site',
@@ -24,4 +27,7 @@ export const CHAPTERS: Partial<Record<ChapterId, ChapterFactory>> = {
   'red-canyons': createRedCanyons,
   'silent-architecture': createSilentArchitecture,
   'forgotten-city': createForgottenCity,
+  'white-fields': createWhiteFields,
+  'great-structure': createGreatStructure,
+  'final-escape': createFinalEscape,
 };

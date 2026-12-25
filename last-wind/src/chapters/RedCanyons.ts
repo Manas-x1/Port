@@ -27,6 +27,7 @@ import type {
   GameContext,
   Interactable,
   Prop,
+  StoryAction,
   StoryBeat,
   SurfaceType,
   TriggerZone,
@@ -52,6 +53,13 @@ import {
 } from '../world/ProceduralAssets';
 import { createStreakNoise, distToSegment, falloff, generateTerrain, type Terrain, type TerrainSample } from '../world/TerrainGenerator';
 import { Vegetation, type VegetationCluster } from '../world/Vegetation';
+import { createScrap } from '../world/CapeHistory';
+import { applyModel } from '../world/ModelLibrary';
+import { OrganPuzzle } from '../world/OrganPuzzle';
+import { SandSlide, type Slope } from '../world/SandSlide';
+import { WindCreatures } from '../world/WindCreatures';
+import { WindJet } from '../world/WindJet';
+import { tapered } from '../world/props/TempleProps';
 import { createWindGate } from '../world/props/AncientStones';
 import { createLightWall } from '../world/props/LightWall';
 import {
@@ -82,7 +90,7 @@ const SEED = 0x2c4e;
 const BOUNDS = { minX: -130, maxX: 130, minZ: -470, maxZ: 50 };
 
 /** The start stands this far above the desert floor (y ≈ 0). */
-const PLATEAU = 14;
+const PLATEAU = 20;
 const GATE = { x: 0, z: 46 };
 const SPAWN = { x: 0, z: 22, heading: Math.PI };
 const OVERLOOK = { x: 0, z: -8 };
@@ -114,6 +122,28 @@ const BOWL = { x: 0, z: -400, r: 46 };
 const DOOR = { x: 0, z: -440 };
 const DOOR_ZONE = { x: 0, z: -438 };
 const SHADOW_BUTTE = { x: -104, z: -96 };
+/** The great dune across the Long Flat: a slow climb, and then a long way down to the canyon. */
+const DUNE = { foot: -133, crest: -153, bottom: -192, height: 11 };
+/** The two slopes he goes down on his heels. */
+const SLOPES: readonly Slope[] = [
+  { minX: -11, maxX: 15, top: 8, bottom: -33 },
+  { minX: -13, maxX: 38, top: -151, bottom: -194 },
+];
+/** Gaps in the canyon's west wall that blow: z along the canyon, and where in its breath each one starts. */
+const JETS: readonly (readonly [z: number, phase: number])[] = [[-216, 0], [-249, 1.6], [-277, 0.6], [-287, 2.9], [-304, 1.4]];
+/** The five stone pipes, in front of the door. */
+const PIPES: readonly (readonly [number, number])[] = [[-10.5, -419.5], [-5.6, -422.6], [0, -423.8], [5.6, -422.6], [10.5, -419.5]];
+/** Which of the cliff's 23 pipes answers each of them. */
+const GREAT = [7, 9, 11, 13, 15] as const;
+
+/** What he says here. */
+const SAY = {
+  gusts: 'It blows, and then it rests. I go when it rests.',
+  creatures: 'So something does live here.',
+  song: 'Four notes. Over and over. As if it is waiting for an answer.',
+  open: 'It wanted to hear it back.',
+} as const;
+const line = (text: string, duration = 4.5): StoryAction => ({ type: 'card', subtitle: text, style: 'line', duration });
 
 const NORTH = Math.PI;
 const DESERT_WIND = THREE.MathUtils.degToRad(200);
@@ -268,6 +298,12 @@ function lipZ(x: number): number {
 }
 /** Depth of the escarpment: a long sand ramp at the Gate, a steep scarp everywhere else. */
 const scarpDepth = (x: number): number => lerp(40, 25, smoothstep(12, 34, Math.abs(x - 2)));
+/** Metres of dune at a point; it fades out before the standing stones on either side. */
+function duneHeight(x: number, z: number): number {
+  if (z > DUNE.foot || z < DUNE.bottom) return 0;
+  const along = z > DUNE.crest ? smoothstep(DUNE.foot, DUNE.crest, z) : smoothstep(DUNE.bottom, DUNE.crest, z);
+  return DUNE.height * along * smoothstep(-27, -11, x) * (1 - smoothstep(37, 56, x));
+}
 /** 1 on the plateau, 0 on the desert floor. */
 function plateauFactor(x: number, z: number): number {
   const t = (lipZ(x) - z) / scarpDepth(x);
@@ -380,7 +416,7 @@ function buildTerrain(shoulder: BenchTable): Terrain {
     else out.copy(sand).lerp(pale, (light - 0.5) * 2);
 
     // rock shows through wherever the ground stands up: the same strata as the mesas
-    const rocky = smoothstep(0.14, 0.32, s.slope) * (1 - 0.6 * smoothstep(0.55, 1, plateauFactor(x, z)) * smoothstep(-14, 14, x) * smoothstep(18, -14, x));
+    const rocky = smoothstep(0.14, 0.32, s.slope) * (1 - 0.6 * smoothstep(0.55, 1, plateauFactor(x, z)) * smoothstep(-14, 14, x) * smoothstep(18, -14, x)) * (1 - Math.max(clamp01(duneHeight(x, z)), smoothstep(-15, -10, x) * (1 - smoothstep(14, 19, x)) * smoothstep(-36, -31, z)));
     if (rocky > 0) {
       strataColor(s.height + 0.8 * field, tone);
       out.lerp(tone, rocky * 0.9);
@@ -456,6 +492,7 @@ function buildTerrain(shoulder: BenchTable): Terrain {
     features: [
       // the escarpment: everything south of the lip stands 14 m higher
       { type: 'custom', apply: (x, z, h) => h + PLATEAU * plateauFactor(x, z) },
+      { type: 'custom', apply: (x, z, h) => h + duneHeight(x, z) },
       // level beds for the solitary things
       { type: 'flatten', x: GATE.x, z: GATE.z, radius: 10, falloff: 12, height: PLATEAU + 0.3, strength: 0.9 },
       { type: 'raise', x: LEE.x + 0.5, z: LEE.z - 1, radius: 2, falloff: 5, amount: -0.35 },
@@ -532,6 +569,7 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
     rotation = 0,
     options: { footprint?: number; yOffset?: number; collide?: boolean } = {},
   ): PlacedProp<T> => {
+    applyModel(prop, `ch2/${id}`);
     const placed = placeProp(prop, terrain, { id: `ch2:${id}`, x, z, rotation, footprint: options.footprint, yOffset: options.yOffset });
     group.add(prop.object);
     if (options.collide !== false) for (const collider of placed.colliders) addCollider(collider);
@@ -745,6 +783,9 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
   addCollider({ id: 'ch2:west-mesa-south', kind: 'box', x: -84.6, z: -206, halfX: 73.9, halfZ: 3.5, rotation: 0, top: 32 });
   addCollider({ id: 'ch2:shoulder-south', kind: 'box', x: 69.3, z: -206.3, halfX: 71.5, halfZ: 4.6, rotation: 0, top: 2.6 });
 
+  const crackMaterial = new THREE.MeshBasicMaterial({ color: 0x1d0c10 });
+  const crackGeometries: THREE.BufferGeometry[] = [];
+
   // ---------------------------------------------------------- hero props
   // The back of the Wind Gate: the stones are awake behind us.
   const gate = place(createWindGate(SEED + 31), 'gate', GATE.x, GATE.z, 0, { footprint: 6 });
@@ -950,7 +991,6 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
     { id: 'ch2-canyon-mouth', center: groundAt(MOUTH.x, MOUTH.z), radius: 10 },
     { id: 'ch2-choke', center: groundAt(CHOKE.x, CHOKE.z), radius: CHOKE.r },
     { id: 'ch2-amphitheatre', center: groundAt(AMPHITHEATRE_ZONE.x, AMPHITHEATRE_ZONE.z), radius: 9 },
-    { id: 'ch2-door', center: groundAt(DOOR_ZONE.x, DOOR_ZONE.z), radius: 7 },
   ];
 
   /** Dead air behind a pillar, on the side the wind cannot reach. */
@@ -1042,6 +1082,49 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
     setHighlight: (amount) => mural.prop.setHighlight(amount),
     onInteract: () => undefined,
   };
+  const scrap = createScrap(ctx, 2, groundAt(60.4, -61, 1.55));
+  group.add(scrap.object);
+
+  // ------------------------------------------------- slides, gaps, small animals, the song
+  const push = ctx.player.push;
+  const slide = new SandSlide(ctx, terrain, SLOPES, C.sand, { distance: 32 });
+  group.add(slide.spray);
+  const jets = JETS.map(([z, phase]) => {
+    const x = floorWest(z) - 1.4;
+    // a crack in the wall, darker than anything round it
+    const crack = new THREE.Mesh(tapered(1.5, 1.7, 0.7, 0.12, 6.4), crackMaterial);
+    crack.position.set(floorWest(z) - 0.45, terrain.heightAt(floorWest(z) + 1.5, z) - 0.2, z);
+    crack.rotation.set(0, Math.atan2(floorWest(z + 1.5) - floorWest(z - 1.5), 3), 0.09);
+    group.add(crack);
+    crackGeometries.push(crack.geometry);
+    const jet = new WindJet(ctx, { from: new THREE.Vector3(x, terrain.heightAt(x + 3, z), z), heading: 0.72, length: 12.5, width: 4.6, power: 9.5, blow: 2, rest: 2.3, phase, color: C.sand });
+    group.add(jet.group);
+    return jet;
+  });
+  const creatures = new WindCreatures(ctx, terrain, {
+    clusters: [[4, -62, 9, 5], [-8, -100, 8, 5], [26, -138, 7, 4], [8, -196, 6, 3], [-14, -378, 9, 6], [17, -396, 8, 5]],
+    seed: SEED + 70, body: C.crimson, sail: C.sandstone,
+  });
+  group.add(creatures.mesh);
+  const greatGlow = new Float32Array(GREAT.length);
+  const organ = new OrganPuzzle(ctx, {
+    feet: PIPES.map(([x, z]) => groundAt(x, z)),
+    facing: 0.3,
+    door: new THREE.Vector3(DOOR.x, cliff.prop.object.position.y, DOOR.z),
+    stone: C.terracotta, stoneDark: C.crimson, bronze: 0x7a5a34, glow: PALETTE.crashSite.glow,
+    answer: (i, glow) => void (greatGlow[i] = glow),
+    voice: cliff.anchor('door').add(new THREE.Vector3(0, 12, 0)),
+  });
+  group.add(organ.group);
+  PIPES.forEach(([x, z], i) => addCollider({ id: `ch2-pipe-${i}`, kind: 'circle', x, z, radius: 0.95, top: 5 }));
+  const DOOR_COLLIDER: Collider = { id: 'ch2-door-slab', kind: 'box', x: DOOR.x, z: DOOR.z - 1.9, halfX: 2.1, halfZ: 0.55, rotation: 0, top: 8 };
+  addCollider(DOOR_COLLIDER);
+  let doorSolid = true;
+  let gustSaid = false;
+  let creatureSaid = false;
+  const say = (text: string, duration = 4.5): void => ctx.events.emit('story:card', { subtitle: text, style: 'line', duration });
+  disposables.push(scrap, slide, creatures, organ, ...jets, { dispose: () => (crackMaterial.dispose(), crackGeometries.forEach((g) => g.dispose())) });
+
   const pillarHighlight = { value: 0 };
   const pillarInteract: Interactable = {
     id: 'ch2-singing-pillar',
@@ -1143,8 +1226,6 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
     state.organStarted = true;
     state.organDone = true;
     for (let i = 0; i < pipeCount; i++) cliff.prop.setPipeGlow(i, ORGAN_REST);
-    cliff.prop.setDoorGlow(1.15);
-    doorShaft.intensity = 0.95;
   };
 
   const beginSinging = (): void => {
@@ -1292,6 +1373,8 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
         { type: 'sound', id: 'resonate' },
         { type: 'player-confidence', value: 0.4 },
         { type: 'milestone', id: 'ch2-amphitheatre' },
+        { type: 'wait', seconds: 5 },
+        line(SAY.song, 5),
       ],
     },
     {
@@ -1316,8 +1399,21 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
       ],
     },
     {
+      id: 'ch2-song',
+      when: { type: 'flag', flag: 'ch2-door-open' },
+      do: [
+        { type: 'music', intensity: 0.9, blend: 3 },
+        { type: 'shot', wait: false, shot: { target: cliff.anchor('door').add(new THREE.Vector3(0, 6, 0)), framing: { distance: 36, pitch: 0.16, yaw: 0.35, fov: 40 }, blendIn: 1.8, hold: 5.4, blendOut: 2.6, keepPlayer: 0.2 } },
+        { type: 'wait', seconds: 2.4 },
+        { type: 'gust', power: 0.8, duration: 5, heading: NORTH },
+        { type: 'sound', id: 'reveal' },
+        { type: 'wait', seconds: 4 },
+        line(SAY.open),
+      ],
+    },
+    {
       id: 'ch2-exit',
-      when: { type: 'zone', id: 'ch2-door' },
+      when: { type: 'flag', flag: 'ch2-through-door' },
       do: [
         { type: 'player-control', enabled: false },
         { type: 'milestone', id: 'ch2-complete' },
@@ -1337,8 +1433,51 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
     doorShaft.update(dt, elapsed);
     streamers.update(dt, ctx.wind.uniforms.uWindStrength.value);
 
+    // --- the slopes, the gaps, the small animals
+    push.set(0, 0, 0);
+    slide.update(dt, elapsed, push);
+    let caught = 0;
+    for (const jet of jets) {
+      jet.update(dt, push);
+      caught = Math.max(caught, jet.onPlayer);
+    }
+    ctx.player.stormExposure += (caught - ctx.player.stormExposure) * Math.min(1, dt * 7);
+    if (caught > 0.5 && !gustSaid) {
+      gustSaid = true;
+      say(SAY.gusts, 5);
+    }
+    creatures.update(dt, elapsed);
+    if (creatures.startled > 0) {
+      ctx.audio.play('cloth-release', { position: creatures.where, volume: 0.35 });
+      if (!creatureSaid) {
+        creatureSaid = true;
+        say(SAY.creatures);
+      }
+    }
+    scrap.update(dt, elapsed);
+
     // Visible state follows the story flags idempotently, so a restored save looks right.
     const story = ctx.story;
+
+    // --- the song and the door
+    const p = ctx.player.position;
+    if (story.getFlag('ch2-door-open') && !organ.solved) organ.setOpen();
+    if (state.organDone) organ.wake();
+    organ.update(dt, elapsed, p.z < -372 && !ctx.camera.inShot);
+    if (organ.solved && !story.getFlag('ch2-door-open')) story.setFlag('ch2-door-open');
+    if (state.organDone) {
+      GREAT.forEach((pipe, i) => {
+        greatGlow[i] = Math.max(ORGAN_REST, greatGlow[i] - dt * 0.7);
+        cliff.prop.setPipeGlow(pipe, greatGlow[i]);
+      });
+      cliff.prop.setDoorGlow(0.25 + 0.9 * organ.open);
+      doorShaft.intensity = 0.95 * organ.open;
+    }
+    if (doorSolid && organ.open > 0.75) {
+      doorSolid = false;
+      ctx.collision.remove(DOOR_COLLIDER.id);
+    }
+    if (organ.open > 0.75 && Math.hypot(p.x - DOOR_ZONE.x, p.z - DOOR_ZONE.z) < 5) story.setFlag('ch2-through-door');
     const vaneTurned = story.getFlag('ch2-vane-turned');
     const passageOpen = story.getFlag('ch2-passage-open');
     if (vaneTurned && !state.vaneStarted) restoreVane();
@@ -1398,8 +1537,8 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
         cliff.prop.setPipeGlow(i, pipeGlow[i]);
       }
       const swell = smoothstep(0, pairs, state.organSpoken);
-      cliff.prop.setDoorGlow(0.5 + 0.65 * swell);
-      doorShaft.intensity = 0.35 + 0.6 * swell;
+      cliff.prop.setDoorGlow(0.5 - 0.25 * swell);
+      doorShaft.intensity = 0;
       if (settled) restoreOrgan();
     }
 
@@ -1427,6 +1566,8 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
 
   const dispose = (): void => {
     stopListening();
+    ctx.player.stormExposure = 0;
+    push.set(0, 0, 0);
     for (const id of colliderIds) ctx.collision.remove(id);
     colliderIds.length = 0;
     for (const zone of windZones) ctx.wind.removeZone(zone.id);
@@ -1448,7 +1589,7 @@ export const createRedCanyons: ChapterFactory = (ctx: GameContext): ChapterInsta
     windProfile: WIND_DESERT,
     windZones,
     atmosphere: ATMOSPHERE,
-    interactables: [vaneInteract, nicheInteract, pillarInteract],
+    interactables: [vaneInteract, nicheInteract, pillarInteract, scrap.interactable, ...organ.interactables],
     zones,
     storyBeats,
     cameraInterests,

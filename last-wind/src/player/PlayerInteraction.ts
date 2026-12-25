@@ -90,7 +90,8 @@ export class InteractionSystem implements Updatable {
         item.setHighlight(next);
       }
 
-      if (item.enabled && distance <= radius && distance < nearestDistance) {
+      // (the third test: chapters with floors above each other)
+      if (item.enabled && distance <= radius && Math.abs(item.position.y - this.ctx.player.position.y) < 6 && distance < nearestDistance) {
         nearest = item;
         nearestDistance = distance;
       }

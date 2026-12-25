@@ -189,3 +189,18 @@ Added to `src/core/types.ts` (all additive):
 - Budgets per chapter: ≤ 160k triangles, ≤ 150 draw calls, InstancedMesh for anything repeated, ≤ 200 colliders, build time ≤ 1 s. Deterministic from seeds. `dispose()` frees every geometry/material and removes its colliders.
 - The earned spectacle of each chapter must not rely on placeholder geometry; the quiet stretches must stay quiet.
 - You cannot run a browser. Type-check with `npx tsc --noEmit` (fix every error in your files) and, as the Chapter 1 agents did, verify headlessly: bundle your chapter into the session scratchpad and run it in Node against a mock `GameContext` to check that it builds, that spawn / every cloth beat / interactable / zone is reachable (not inside a collider, sensible heights), and that the flags flow.
+## 12. Contract additions (2026-12-25, all seven chapters)
+
+| Addition | What it is for |
+|---|---|
+| `TriggerZone.reach` | How far above or below its centre a zone counts. Needed where floors lie over each other (Ch 6). |
+| Interactables only count within 6 m of his height | Same reason. |
+| `ICloth.size` | 1 is the cape; larger makes a sail of it (Ch 7). |
+| `UICallbacks.onPhoto`, `src/game/PhotoMode.ts` | P, or Photo Mode in the pause menu: the world stops and the camera is free. |
+| `src/world/ModelLibrary.ts` | `.glb` models by name, with code-built fallbacks. |
+| `src/world/CapeHistory.ts` | Hidden strips, and what the cape looks like after each chapter. |
+| `src/audio/Players.ts`, `FULL_SCORE` | The full score. Off until approved. |
+
+Chapter 7 does not move the ship: it stands still and `WorldBelow` slides under it. Only the places near the ship are drawn.
+
+A save can be older than the level it points into. Chapters 3 and 4 put him back on the last safe spot when the saved place is now a drop.

@@ -108,10 +108,10 @@ const FADE_END = 50;
 /** The ring of chunks / the fade circle sit this far ahead of the explorer, toward where the camera looks (m). */
 const GRID_LEAD = 12;
 const FADE_LEAD = 10;
-/** Near-layer cells per chunk side at full quality (36 m / 30 = 1.2 m → at most 0.69 plumes per m²). */
-const NEAR_CELLS = 30;
+/** Near-layer cells per chunk side at full quality (36 m / 42 = 0.86 m → at most 1.36 plumes per m²). */
+const NEAR_CELLS = 42;
 /** Far-layer cell at full quality (m). */
-const FAR_CELL = 3.6;
+const FAR_CELL = 2.8;
 const FAR_COLUMNS = 2;
 const FAR_ROWS = 4;
 const REFILLS_PER_FRAME = 2;
@@ -164,7 +164,9 @@ void main() {
 	float rnd = aData.y;
 
 	// the near layer shrinks into the ground at the rim of its ring of chunks
-	float fade = 1.0 - smoothstep( uFade.z, uFade.w, distance( root.xz, uFade.xy ) );
+	// (and the big far plumes make way for them there)
+	float fromFocus = distance( root.xz, uFade.xy );
+	float fade = uFade.z < uFade.w ? 1.0 - smoothstep( uFade.z, uFade.w, fromFocus ) : smoothstep( uFade.w, uFade.z, fromFocus );
 
 	// unit plume -> yawed, scaled, still upright
 	float cy = cos( aData.x );
@@ -463,14 +465,14 @@ function createPlumeShape(c: PlumeColors): PlantShape {
   const s2 = b.vertex(0, 0.5, 0, 0, 0.3, 1, c.husk, 0.5);
   b.tri(s0, s1, s2);
 
-  // two leaves arching out of the crown
-  for (let i = 0; i < 2; i++) {
-    const angle = 2.2 + i * 2.6;
+  // four leaves arching out of the crown
+  for (let i = 0; i < 4; i++) {
+    const angle = 2.2 + i * 1.7;
     const dx = Math.cos(angle);
     const dz = Math.sin(angle);
-    const l0 = b.vertex(-dz * 0.022, -0.02, dx * 0.022, dx * 0.2, 1, dz * 0.2, c.stemDark, 0);
-    const l1 = b.vertex(dz * 0.022, -0.02, -dx * 0.022, dx * 0.2, 1, dz * 0.2, c.stem, 0);
-    const l2 = b.vertex(dx * 0.3, 0.33 - i * 0.07, dz * 0.3, dx * 0.4, 1, dz * 0.4, c.leaf, 0.3);
+    const l0 = b.vertex(-dz * 0.036, -0.02, dx * 0.036, dx * 0.2, 1, dz * 0.2, c.stemDark, 0);
+    const l1 = b.vertex(dz * 0.036, -0.02, -dx * 0.036, dx * 0.2, 1, dz * 0.2, c.stem, 0);
+    const l2 = b.vertex(dx * 0.3, 0.42 - i * 0.06, dz * 0.3, dx * 0.4, 1, dz * 0.4, c.leaf, 0.3);
     b.tri(l0, l1, l2);
   }
 
@@ -482,8 +484,8 @@ function createPlumeShape(c: PlumeColors): PlantShape {
     const angle = (j / 3) * TAU + 0.5;
     const dx = Math.cos(angle);
     const dz = Math.sin(angle);
-    belly.push(b.vertex(0.012 + dx * 0.088, 0.63, dz * 0.088, dx, 0.12, dz, j === 1 ? c.ivoryWarm : c.ivory, 0.63));
-    shoulder.push(b.vertex(0.052 + dx * 0.064, 0.83, dz * 0.064, dx, 0.3, dz, j === 2 ? c.ivory : c.white, 0.83));
+    belly.push(b.vertex(0.012 + dx * 0.115, 0.6, dz * 0.115, dx, 0.12, dz, j === 1 ? c.ivoryWarm : c.ivory, 0.63));
+    shoulder.push(b.vertex(0.055 + dx * 0.085, 0.82, dz * 0.085, dx, 0.3, dz, j === 2 ? c.ivory : c.white, 0.83));
   }
   const tip = b.vertex(0.13, 0.985, 0, 0.5, 0.85, 0, c.white, 1);
   for (let j = 0; j < 3; j++) {
@@ -602,6 +604,7 @@ export class PlumeField implements Updatable, Disposable {
 
   // live uniform values
   private readonly fade = new THREE.Vector4(0, 0, FADE_START, FADE_END);
+  private readonly farFade = new THREE.Vector4(0, 0, FADE_END, FADE_START - 6);
   private readonly pushers: THREE.Vector4[] = [];
   private readonly pushPower: number[] = [];
   private readonly fronts: THREE.Vector4[] = [];
@@ -671,7 +674,7 @@ export class PlumeField implements Updatable, Disposable {
     const noFade = new THREE.Vector4(0, 0, 1e8, 2e8);
     // uShape: x = how far a unit of lean bends the plant, y = flutter, z = how much a wave brightens it
     const nearMaterial = this.createMaterial('PlumeNear', this.fade, new THREE.Vector3(1, 0.075, 0.42));
-    const farMaterial = this.createMaterial('PlumeFar', noFade, new THREE.Vector3(0.95, 0.05, 0.5));
+    const farMaterial = this.createMaterial('PlumeFar', this.farFade, new THREE.Vector3(0.95, 0.05, 0.5));
     const plantedMaterial = this.createMaterial('PlumePlanted', noFade, new THREE.Vector3(1, 0.075, 0.42));
     const flowerMaterial = this.createMaterial('PlumeFlower', noFade, new THREE.Vector3(0.55, 0.1, 0.2));
 
@@ -806,6 +809,8 @@ export class PlumeField implements Updatable, Disposable {
     this.refill(pos.x + lookX * GRID_LEAD, pos.z + lookZ * GRID_LEAD, REFILLS_PER_FRAME);
     this.fade.x = pos.x + lookX * FADE_LEAD;
     this.fade.y = pos.z + lookZ * FADE_LEAD;
+    this.farFade.x = this.fade.x;
+    this.farFade.y = this.fade.y;
 
     // ---- pushers
     const vel = player.velocity;

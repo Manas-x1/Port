@@ -225,6 +225,8 @@ export class ClothSimulation {
   private readonly shaderUniforms = {
     uClothFray: { value: CLOTH_LOOK.fray as number },
     uClothTorn: { value: 0 },
+    uClothPatch: { value: new Float32Array(6) },
+    uClothWear: { value: 0 },
     uClothFogKeep: { value: CLOTH_LOOK.fogKeep as number },
     uClothTranslucency: { value: CLOTH_LOOK.translucency as number },
     uClothSunView: { value: new THREE.Vector3(0, 1, 0) },
@@ -450,6 +452,20 @@ varying vec2 vClothUv;
 varying float vClothEdge;
 uniform float uClothFray;
 uniform float uClothTorn;
+uniform float uClothPatch[6];
+uniform float uClothWear;
+// someone else's cloth sewn on: at (metres from the collar), half size, turn
+void clothSew( inout vec3 color, vec2 at, vec2 centre, vec2 size, float turn, vec3 dye, float bite, float amount ) {
+	if ( amount < 0.5 ) return;
+	vec2 q = at - centre;
+	q = vec2( q.x * cos( turn ) + q.y * sin( turn ), q.y * cos( turn ) - q.x * sin( turn ) );
+	float edge = max( abs( q.x ) - size.x, abs( q.y ) - size.y ) + 0.03 * ( bite - 0.5 );
+	if ( edge > 0.03 ) return;
+	color = mix( color, dye * ( 0.75 + 0.5 * bite ), step( edge, 0.0 ) );
+	float along = abs( q.x ) - size.x > abs( q.y ) - size.y ? q.y : q.x;
+	float stitch = step( 0.45, fract( along * 17.0 ) ) * ( 1.0 - smoothstep( 0.006, 0.013, abs( edge + 0.006 ) ) );
+	color = mix( color, vec3( 0.78, 0.68, 0.5 ), stitch );
+}
 uniform float uClothFogKeep;
 uniform float uClothTranslucency;
 uniform vec3 uClothSunView;
@@ -475,7 +491,10 @@ float clothNoise( vec2 p ) {
 	float clothBite = clothNoise( vClothUv * vec2( 34.0, 90.0 ) ) * 0.65 + clothNoise( vClothUv * vec2( 91.0, 243.0 ) ) * 0.35;
 	if ( vClothEdge < uClothFray * ( clothBite - 0.5 ) * 1.1 ) discard;
 	// ripped across: a slanting, ragged line about half way down
-	if ( uClothTorn > 0.5 && vClothUv.y > 0.56 + 0.16 * ( vClothUv.x - 0.5 ) + 0.16 * ( clothBite - 0.5 ) ) discard;
+	float clothRip = vClothUv.y - ( 0.56 + 0.16 * ( vClothUv.x - 0.5 ) + 0.16 * ( clothBite - 0.5 ) );
+	if ( uClothTorn > 0.99 && clothRip > 0.0 ) discard;
+	// while it is giving way: a gaping slit that runs in from one side
+	if ( uClothTorn > 0.001 && abs( clothRip ) < 0.05 * smoothstep( 0.0, 0.25, uClothTorn - vClothUv.x ) ) discard;
 	// weave (fades out with distance so it never shimmers) and blotchy fade
 	float clothThreads = sin( vClothUv.x * 940.0 ) * sin( vClothUv.y * 2500.0 );
 	float clothWeaveFade = 1.0 - smoothstep( 0.2, 0.9, fwidth( vClothUv.x * 940.0 ) );
@@ -483,6 +502,33 @@ float clothNoise( vec2 p ) {
 	diffuseColor.rgb *= 0.9 + 0.2 * clothNoise( vClothUv * vec2( 7.0, 19.0 ) );
 	// worn thin near the torn edges
 	diffuseColor.rgb *= mix( 0.86, 1.0, smoothstep( 0.0, 0.7, vClothEdge ) );
+	// ---- what the journey left on it
+	vec2 clothAt = vClothUv * vec2( 0.9, 2.4 );
+	// I: burnt holes from the wreck
+	if ( uClothWear > 0.5 ) {
+		float burn = min( length( clothAt - vec2( 0.2, 1.72 ) ), length( clothAt - vec2( 0.31, 1.86 ) ) * 1.5 ) + 0.05 * ( clothBite - 0.5 );
+		if ( burn < 0.028 ) discard;
+		diffuseColor.rgb *= mix( 0.12, 1.0, smoothstep( 0.028, 0.085, burn ) );
+	}
+	// II: canyon dust, dyed into the hem
+	if ( uClothWear > 1.5 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.25, 0.07 ), 0.75 * smoothstep( 0.72, 1.0, vClothUv.y + 0.14 * ( clothBite - 0.5 ) ) );
+	clothSew( diffuseColor.rgb, clothAt, vec2( 0.64, 0.86 ), vec2( 0.13, 0.17 ), 0.22, vec3( 0.55, 0.30, 0.07 ), clothBite, uClothPatch[ 0 ] );
+	clothSew( diffuseColor.rgb, clothAt, vec2( 0.27, 1.08 ), vec2( 0.12, 0.15 ), -0.3, vec3( 0.03, 0.22, 0.22 ), clothBite, uClothPatch[ 1 ] );
+	clothSew( diffuseColor.rgb, clothAt, vec2( 0.57, 1.72 ), vec2( 0.14, 0.13 ), 0.5, vec3( 0.20, 0.09, 0.36 ), clothBite, uClothPatch[ 2 ] );
+	clothSew( diffuseColor.rgb, clothAt, vec2( 0.25, 0.7 ), vec2( 0.1, 0.13 ), 0.12, vec3( 0.55, 0.52, 0.42 ), clothBite, uClothPatch[ 3 ] );
+	clothSew( diffuseColor.rgb, clothAt, vec2( 0.38, 2.02 ), vec2( 0.16, 0.12 ), -0.16, vec3( 0.05, 0.14, 0.38 ), clothBite, uClothPatch[ 4 ] );
+	clothSew( diffuseColor.rgb, clothAt, vec2( 0.68, 1.3 ), vec2( 0.09, 0.14 ), 0.7, vec3( 0.16, 0.27, 0.09 ), clothBite, uClothPatch[ 5 ] );
+	// IV: the rip, sewn shut with whatever thread there was
+	if ( uClothWear > 3.5 ) {
+		float seam = abs( clothRip ) * 2.4;
+		diffuseColor.rgb *= mix( 0.35, 1.0, smoothstep( 0.0, 0.03, seam ) );
+		float slant = step( 0.5, fract( vClothUv.x * 15.0 + clothRip * 9.0 ) );
+		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.7, 0.52 ), slant * ( 1.0 - smoothstep( 0.07, 0.085, seam ) ) );
+	}
+	// V: seed fluff caught in the weave
+	if ( uClothWear > 4.5 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.86, 0.76 ), smoothstep( 0.86, 0.93, clothNoise( vClothUv * vec2( 41.0, 110.0 ) + 7.0 ) ) );
+	// VI: oil from the great machine
+	if ( uClothWear > 5.5 ) diffuseColor.rgb *= 1.0 - 0.6 * smoothstep( 0.62, 0.8, clothNoise( vClothUv * vec2( 5.0, 3.0 ) + 21.0 ) );
 }`,
         )
         .replace(
@@ -506,7 +552,7 @@ float clothNoise( vec2 p ) {
 #endif`,
         );
     };
-    material.customProgramCacheKey = () => 'last-wind-cloth-v2';
+    material.customProgramCacheKey = () => 'last-wind-cloth-v3';
     return material;
   }
 
@@ -607,11 +653,19 @@ float clothNoise( vec2 p ) {
     return out.set(x / n, y / n, z / n);
   }
 
+  /** See ICloth.size. */
+  size = 1;
   /** A caught hem (see ICloth.snag). */
   snag: THREE.Vector3 | null = null;
 
   set torn(value: number) {
     this.shaderUniforms.uClothTorn.value = value;
+  }
+
+  setHistory(patches: number, wear: number): void {
+    const on = this.shaderUniforms.uClothPatch.value;
+    for (let i = 0; i < on.length; i++) on[i] = (patches >> i) & 1;
+    this.shaderUniforms.uClothWear.value = wear;
   }
 
   /** True if every particle is finite (QA hook). */
@@ -767,7 +821,8 @@ float clothNoise( vec2 p ) {
 
     // aerodynamic normal force per triangle
     const tris = this.triangles;
-    const cellArea = (CLOTH_WIDTH / (CLOTH_COLS - 1)) * (CLOTH_LENGTH / (CLOTH_ROWS - 1));
+    const size = this.size;
+    const cellArea = (CLOTH_WIDTH / (CLOTH_COLS - 1)) * (CLOTH_LENGTH / (CLOTH_ROWS - 1)) * size * size;
     const g = aero / (6 * cellArea);
     const third = invH / 3;
     for (let k = 0; k < tris.length; k += 3) {
@@ -839,6 +894,7 @@ float clothNoise( vec2 p ) {
     const cA = this.cA;
     const cB = this.cB;
     const rest = this.cRest;
+    const size = this.size;
     const type = this.cType;
     const bend = 0.04 + 0.5 * clamp01(this.params.stiffness);
     for (let k = 0; k < cA.length; k++) {
@@ -854,10 +910,10 @@ float clothNoise( vec2 p ) {
       if (kind === 1) stiff = 0.7;
       else if (kind === 2) {
         // bend constraints only resist folding, never stretching
-        if (len >= rest[k]) continue;
+        if (len >= rest[k] * size) continue;
         stiff = bend;
       }
-      const diff = ((len - rest[k]) / len) * 0.5 * stiff;
+      const diff = ((len - rest[k] * size) / len) * 0.5 * stiff;
       const ox = dx * diff;
       const oy = dy * diff;
       const oz = dz * diff;
@@ -999,12 +1055,12 @@ float clothNoise( vec2 p ) {
     }
   }
 
-    private applyCarrier(): void {
+  private applyCarrier(): void {
     const carrier = this.carrier;
     if (carrier.strength <= 0.01) return;
     const pos = this.pos;
     const alpha = 1 - Math.exp(-carrier.strength * FIXED_STEP);
-    const width = CLOTH_WIDTH * clamp01(carrier.spread);
+    const width = CLOTH_WIDTH * this.size * clamp01(carrier.spread);
     for (let c = 0; c < CLOTH_COLS; c++) {
       const idx = clothIndex(c, 0);
       if (!this.active[idx]) continue;

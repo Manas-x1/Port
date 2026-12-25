@@ -48,9 +48,17 @@ export class ClothGuide implements ICloth, Disposable {
   private placed = false;
   worn = false;
   torn = 0;
+  size = 1;
+  patches = 0;
+  wear = 0;
   snag: THREE.Vector3 | null = null;
   charge = 0;
   private readonly wornAt = new THREE.Vector3();
+  /** On his back the cloth only knows the floor he stands on: a wall beside him must not lift it to its top. */
+  private readonly floor: ITerrain = {
+    heightAt: (x, z) => Math.min(this.ctx.terrain.heightAt(x, z), this.ctx.player.position.y + 0.25),
+    normalAt: (x, z, out) => this.ctx.terrain.normalAt(x, z, out),
+  };
   /** Point behind the seated explorer's shoulders that the cloth flies to before it wraps round them. */
   private readonly restAnchor = new THREE.Object3D();
   private spiralTime = 0;
@@ -198,12 +206,14 @@ export class ClothGuide implements ICloth, Disposable {
     if (!this.placed || dt <= 0) return;
     this.simulation.mesh.material.emissiveIntensity = CLOTH_LOOK.emissiveFloor + 0.12 * this.charge;
     this.simulation.torn = this.torn;
+    this.simulation.size = this.size;
+    this.simulation.setHistory(this.patches, this.wear);
     this.simulation.snag = this.snag;
     this.updateShelter(dt);
     this.behaviour.update(dt, elapsed);
     const world = this.world;
     world.wind = this.ctx.wind;
-    world.terrain = this.ctx.terrain;
+    world.terrain = this.worn ? this.floor : this.ctx.terrain;
     world.colliders = this.ctx.collision.colliders;
     this.simulation.step(dt, world as ClothWorld);
     this.syncTransform();
