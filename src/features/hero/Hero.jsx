@@ -3,7 +3,6 @@
  *
  *   Top:     days on earth, and the time where Manas is
  *   Middle:  the greeting tucked over the name; on phones it fills the space above it
- *   Bottom:  a slow strip of the work
  *
  * Behind it, slow rays of light on desktops (loaded once the page is quiet) and a still glow everywhere.
  */
@@ -13,7 +12,6 @@ import useIdle from '../../hooks/useIdle';
 import useInView from '../../hooks/useInView';
 import FitLine from '../../ui/FitLine';
 import Clock from './Clock';
-import WorkStrip from './WorkStrip';
 
 const LightRays = lazy(() => import('./LightRays'));
 
@@ -78,8 +76,6 @@ export default function Hero() {
           <span aria-hidden="true"><FitLine text="Manas" i={1} max="58svh" /></span>
         </h1>
       </div>
-
-      <div className="relative pb-5 sm:pb-6"><WorkStrip /></div>
     </section>
   );
 }

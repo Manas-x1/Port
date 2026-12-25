@@ -347,11 +347,6 @@ html[data-loading]::after {
 html.carded .title-card { display: block; }
 .title-card.leaving { display: block; opacity: 0; pointer-events: none; }
 
-/* The strip of work under the hero */
-.strip-track { display: flex; width: max-content; animation: strip 90s linear infinite; }
-.strip:hover .strip-track, .strip:focus-within .strip-track, html.carded .strip-track, .strip[data-away] .strip-track { animation-play-state: paused; }
-@keyframes strip { to { transform: translateX(-50%); } }
-
 /* One digit of the clock rolling over */
 .digit { display: inline-grid; width: 0.62em; line-height: 1.2; overflow: clip; text-align: center; }
 .digit > * { grid-area: 1 / 1; }

@@ -7,7 +7,6 @@ import React, { useState } from 'react';
 import { travelling } from '../../router/router';
 import { useArrived } from '../../router/travel';
 import FitLine from '../../ui/FitLine';
-import SilentVideo from '../../ui/SilentVideo';
 import useIdle from '../../hooks/useIdle';
 import useInView from '../../hooks/useInView';
 import { useReducedMotion } from '../../hooks/useMedia';
@@ -47,8 +46,6 @@ export default function Cover({ project }) {
   const { slug, title, category, cover, heroSlideshow, clips, thumbnail } = project;
   const upright = cover?.ratio < 1.2;
   const words = title.split(' ');
-  const arrived = useArrived();
-  const loops = arrived && Boolean(cover?.loop);
 
   // Upright pictures keep their own shape on phones and tablets, with the title starting over their lower edge
   const height = !thumbnail ? 'min-h-[60svh] pt-40' : upright ? 'lg:h-svh lg:min-h-[560px]' : 'h-svh min-h-[560px]';
@@ -61,7 +58,6 @@ export default function Cover({ project }) {
       {thumbnail && (
           <div data-art={slug} className={`frame ${place}`} style={{ '--shape': cover?.ratio }}>
             <Picture project={project} />
-            {loops && <SilentVideo src={cover.loop} poster={cover.src} label={cover.alt} className="!absolute inset-0" />}
             {heroSlideshow && <Shots clips={clips} />}
           </div>
       )}

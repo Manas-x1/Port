@@ -10,7 +10,7 @@ export const ARCHIVE = [
     name: '3D',
     parts: [
       { name: 'Blender films', rows: [['hollow']] },
-      { name: 'Models made in Blender', rows: [['astronaut', 'lunar-rover', 'rakshasa']] },
+      { name: 'Models made in Blender', rows: [['astronaut', 'lunar-rover']] },
       {
         name: 'Scenes',
         rows: [['ebb'], ['night-shift', 'the-reading-room', 'first-day-of-spring'], ['dusk-road'], ['two-skies', 'slow-line', 'phone-booth', 'sunlit-signs']],
@@ -23,7 +23,6 @@ export const ARCHIVE = [
           ['cel-shader', 'ink-engraving-shader', 'riso-print-shader', 'gouache-paint-shader'],
         ],
       },
-      { name: 'Loops', rows: [['liquid-orbs', 'neon-tunnel', 'wave-grid']] },
       { name: 'Tools', rows: [['stylized-river-generator', 'procedural-cloud-generator']] },
     ],
   },

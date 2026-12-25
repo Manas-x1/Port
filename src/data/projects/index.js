@@ -12,7 +12,6 @@ import hanumanChalisa from './hanuman-chalisa-ar-book.js';
 import hollow from './hollow.js';
 import astronaut from './astronaut.js';
 import lunarRover from './lunar-rover.js';
-import rakshasa from './rakshasa.js';
 import ebb from './ebb.js';
 import nightShift from './night-shift.js';
 import readingRoom from './the-reading-room.js';
@@ -33,9 +32,6 @@ import pixelArt from './pixel-art-shader.js';
 import knittedWool from './knitted-wool-shader.js';
 import gouachePaint from './gouache-paint-shader.js';
 import risoPrint from './riso-print-shader.js';
-import liquidOrbs from './liquid-orbs.js';
-import neonTunnel from './neon-tunnel.js';
-import waveGrid from './wave-grid.js';
 import river from './stylized-river-generator.js';
 import cloud from './procedural-cloud-generator.js';
 import stripe from './stripe-concept-explainer.js';
@@ -51,11 +47,10 @@ export const projects = [
   kaliyaDaman, shivMahapuran, ramayan,
   hanumanChalisa,
   hollow,
-  astronaut, lunarRover, rakshasa,
+  astronaut, lunarRover,
   ebb, nightShift, readingRoom, firstDayOfSpring, duskRoad, twoSkies, slowLine, phoneBooth, sunlitSigns,
   paperCraft, stainedGlass, paintedStrokes, stopMotionClay, watercolor,
   cel, inkEngraving, pixelArt, knittedWool, gouachePaint, risoPrint,
-  liquidOrbs, neonTunnel, waveGrid,
   river, cloud,
   stripe, linear, notion,
   interactiveRoom, nightBazaar, oldComputer,
