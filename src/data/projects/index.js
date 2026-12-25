@@ -37,6 +37,13 @@ import cloud from './procedural-cloud-generator.js';
 import stripe from './stripe-concept-explainer.js';
 import linear from './linear-concept-teaser.js';
 import notion from './notion-concept-social.js';
+import tallyLane from './tally-lane.js';
+import northdesk from './northdesk.js';
+import pipewell from './pipewell.js';
+import phantomJam from './phantom-jam.js';
+import tornQrCode from './torn-qr-code.js';
+import infinityRepeated from './infinity-repeated.js';
+import whyIsPi from './why-is-pi-everywhere.js';
 import interactiveRoom from './interactive-room.js';
 import nightBazaar from './night-bazaar.js';
 import oldComputer from './old-computer.js';
@@ -52,6 +59,7 @@ export const projects = [
   paperCraft, stainedGlass, paintedStrokes, stopMotionClay, watercolor,
   cel, inkEngraving, pixelArt, knittedWool, gouachePaint, risoPrint,
   river, cloud,
+  phantomJam, tornQrCode, infinityRepeated, whyIsPi, tallyLane, northdesk, pipewell,
   stripe, linear, notion,
   interactiveRoom, nightBazaar, oldComputer,
   the24thHour,

@@ -26,7 +26,15 @@ export const ARCHIVE = [
       { name: 'Tools', rows: [['stylized-river-generator', 'procedural-cloud-generator']] },
     ],
   },
-  { id: 'motion', name: 'Motion design', parts: [{ rows: [['stripe-concept-explainer'], ['linear-concept-teaser', 'notion-concept-social']] }] },
+  {
+    id: 'motion',
+    name: 'Motion design',
+    parts: [
+      { name: 'Explainers', rows: [['phantom-jam', 'torn-qr-code', 'infinity-repeated', 'why-is-pi-everywhere']] },
+      { name: 'Films for invented products', rows: [['pipewell', 'tally-lane', 'northdesk']] },
+      { name: 'Concepts for known brands', rows: [['stripe-concept-explainer'], ['linear-concept-teaser', 'notion-concept-social']] },
+    ],
+  },
   { id: 'web', name: 'Web design', parts: [{ rows: [['night-bazaar'], ['interactive-room', 'old-computer']] }] },
   { id: 'story', name: 'Scroll story', parts: [{ rows: [['the-24th-hour']] }] },
   { id: 'games', name: 'Games', parts: [{ rows: [['the-last-wind']] }] },
