@@ -12,7 +12,7 @@ export default {
   role: 'Story, modelling, lighting and rendering',
   note: 'Expedition day 41. Crew: one.',
   description:
-    'A 50-second sci-fi thriller made in Blender. Alone on the Moon, an astronaut follows a gravity fault underground and finds a mineral that pushes rock upward. There is no dialogue and no monster, just weight. The animation is still being made. These are the first frames from its three sets.',
+    'A 50-second sci-fi thriller made in Blender. Alone on the Moon, an astronaut follows a gravity fault underground and finds a mineral that pushes rock upward. There is no dialogue and no monster, just weight. The animation is still being made. These are frames from it so far.',
   accent: '#8dbcf0',
   thumbnail: '/projects/hollow/base-1920.webp',
   tile: { from: '/projects/hollow/base-1920.webp', ratio: WIDE },
@@ -44,6 +44,17 @@ export default {
         [
           frame('pillars', 'A row of hanging pillars in hazy light', 'The row'),
           frame('mineral', 'Thin sheets of dark, glassy mineral floating between two rock faces', 'The mineral in the gap'),
+        ],
+      ],
+    },
+    {
+      title: 'Back on the surface',
+      text: 'The last part is on foot. What is left of the base shows in the visor.',
+      rows: [
+        [frame('boot', 'A boot lands in the grey dust with the sun low on the horizon', 'The boot')],
+        [
+          frame('footprints', 'A line of footprints in the dust behind the walking astronaut', 'Footprints'),
+          frame('visor', 'A dark crater and floating wreckage reflected in the helmet’s visor', 'The visor'),
         ],
       ],
     },

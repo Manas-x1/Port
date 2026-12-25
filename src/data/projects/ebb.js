@@ -1,21 +1,22 @@
 import { media } from '../media.js';
 
 const { still, loop } = media('ebb');
+const WIDE = 1920 / 804; // the opening film's shape
 
 export default {
   slug: 'ebb',
   title: 'EBB',
   group: 'Scene',
-  category: 'Game main menu scene',
+  category: 'Game menu and opening film',
   role: 'Concept, modelling, character, animation, lighting and rendering',
   note: 'One last letter, and a long walk across the seabed to deliver it.',
   description:
-    'The main menu scene for a game called EBB. The sea has gone out and left a ship stranded with one window still lit. A postman in a yellow raincoat walks out to it across the wet sand. The scene, the characters and the animation were all made in Blender.',
+    'The main menu and the opening film for a game called EBB. The sea has gone out and left a ship stranded with one window still lit. A postman in a yellow raincoat walks out to it across the wet sand. The scenes, the characters and the animation were all made in Blender.',
   accent: '#ffb35c',
   thumbnail: '/projects/ebb/scene-1600.webp',
   tile: { from: '/projects/ebb/scene-2400.webp', ratio: 2.1, clip: '/projects/ebb/loop.mp4' },
   cover: still('scene', 16 / 9, 'A stranded ship on the seabed at sunset, a postman in a yellow raincoat walking towards it'),
-  facts: [['Software', 'Blender'], ['Render engine', 'EEVEE'], ['Menu loop', '10 seconds']],
+  facts: [['Software', 'Blender'], ['Render engine', 'EEVEE'], ['Menu loop', '10 seconds'], ['Opening film', '19 seconds']],
   // Angles in degrees round the postman and up from the ground, distances in metres. The front is at 0
   model: {
     title: 'Meet the postman',
@@ -48,11 +49,33 @@ export default {
       rows: [[loop('new-game', 16 / 9, 'The camera leaves the menu and moves into the scene after New Game is chosen')]],
     },
     {
+      title: 'The opening',
+      text: 'The Mapmaker wakes up in the fog. Then the light comes, and there is a whole city below.',
+      rows: [
+        [loop('opening', WIDE, 'The Mapmaker opens both eyes in the fog, birds take off, and the camera pulls back over a huge ruined city')],
+        [
+          still('opening-eyes', WIDE, 'Close-up of two dark blue eyes with ruined towers reflected in them'),
+          still('opening-birds', WIDE, 'The Mapmaker, with long lilac hair, looks to the side in bright light'),
+        ],
+        [still('opening-behind', WIDE, 'The Mapmaker from behind with a backpack and an orange bow, white birds flying over the city')],
+        [still('opening-world', WIDE, 'The Mapmaker, tiny on a broken ledge, in front of an overgrown city that runs to the horizon')],
+      ],
+    },
+    {
+      title: 'The opening as plain 3D',
+      text: 'The same film with the paint taken off.',
+      rows: [[loop('opening-clay', WIDE, 'The opening film as plain grey models, with only the eyes in colour')]],
+    },
+    {
       title: 'Before and after',
       compare: {
         final: still('scene', 16 / 9, 'The finished scene at sunset'),
         grey: still('grey', 16 / 9, 'The same view as a plain grey 3D model: a ship, telegraph poles, a rowing boat and a postman'),
       },
+    },
+    {
+      title: 'The Mapmaker',
+      rows: [[still('mapmaker', 16 / 9, 'Character sheet of the Mapmaker from five sides, with the walk cycle, backpack, map and boots')]],
     },
     {
       title: 'The postman and the ship',

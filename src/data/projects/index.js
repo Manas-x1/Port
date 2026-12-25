@@ -12,7 +12,14 @@ import hanumanChalisa from './hanuman-chalisa-ar-book.js';
 import hollow from './hollow.js';
 import astronaut from './astronaut.js';
 import lunarRover from './lunar-rover.js';
+import rakshasa from './rakshasa.js';
 import ebb from './ebb.js';
+import nightShift from './night-shift.js';
+import readingRoom from './the-reading-room.js';
+import firstDayOfSpring from './first-day-of-spring.js';
+import duskRoad from './dusk-road.js';
+import twoSkies from './two-skies.js';
+import slowLine from './slow-line.js';
 import phoneBooth from './phone-booth.js';
 import sunlitSigns from './sunlit-signs.js';
 import paperCraft from './paper-craft-shader.js';
@@ -44,8 +51,8 @@ export const projects = [
   kaliyaDaman, shivMahapuran, ramayan,
   hanumanChalisa,
   hollow,
-  astronaut, lunarRover,
-  ebb, phoneBooth, sunlitSigns,
+  astronaut, lunarRover, rakshasa,
+  ebb, nightShift, readingRoom, firstDayOfSpring, duskRoad, twoSkies, slowLine, phoneBooth, sunlitSigns,
   paperCraft, stainedGlass, paintedStrokes, stopMotionClay, watercolor,
   cel, inkEngraving, pixelArt, knittedWool, gouachePaint, risoPrint,
   liquidOrbs, neonTunnel, waveGrid,
